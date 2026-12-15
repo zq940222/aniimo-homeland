@@ -163,24 +163,18 @@ state.qty = balanced.lines.map((l) => (l.facility === '摩天轮纺车' ? 0 : l.
 assert.equal(prefs().letters, 'TJ')
 console.log('Power, residential slots, star yields and personality conflicts validated')
 
-const { farmSuggestions, farmSchedule } = vm.runInContext('({farmSuggestions,farmSchedule})', sandbox)
-const baseline = fresh(balanced)
-const candidate = farmSuggestions(balanced, baseline).find(
-  (x) => GUIDE.pets[x.id]?.name === '蟹葱葱' && GUIDE.pets[baseline.ids[x.j]].name === '刺剑玫',
+const { farmSchedule, farmInput, replant, residential } = vm.runInContext(
+  '({farmSchedule,farmInput,replant,residential})',
+  sandbox,
 )
-assert(candidate)
-assert.equal(candidate.trial.grid.residents, 18)
-assert.equal(candidate.trial.farm.ratio, 1)
-assert(Math.abs(candidate.trial.net - balanced.net) < 0.001)
-assert.equal(baseline.staff[candidate.j], 3)
-const crab = candidate.trial.farm.crew.find((w) => w.id === candidate.id)
-assert(crab.tasks.some((t) => t.skill === '草') && crab.tasks.some((t) => t.skill === '土'))
+const baseline = fresh(balanced)
+const crabId = 1016200
 const before = simulate(balanced, baseline, GUIDE.crops)
 const dry = simulate(balanced, { ...baseline, water: false }, GUIDE.crops)
 assert(!dry.farm.jobs.some((j) => j.skill === '水'))
 assert(before.farm.jobs.some((j) => j.skill === '水'))
-const one = { members: [{ count: 1, id: candidate.id, farm: { reserve: 0 } }] }
-const pair = { ids: [candidate.id], staff: [1], water: false }
+const one = { members: [{ count: 1, id: crabId, farm: { reserve: 0 } }] }
+const pair = { ids: [crabId], staff: [1], water: false }
 const crop = { c: GUIDE.crops[4020081], rate: 600 }
 const single = farmSchedule(one, pair, [crop])
 assert(single.ratio > 0 && single.ratio < 1)
@@ -229,3 +223,101 @@ assert.equal(
 assert.equal(starYield(18, defaults, 21).daily, 2160)
 for (const skill of ['水', '草', '土', '暗']) assert(crew.some((m) => GUIDE.pets[m.id].skills[skill]))
 console.log(growersChecked, 'ordinary field plans and RV21 coverage validated')
+
+async function checkMix() {
+  const engine = require('../assets/solver/highs.js')
+  const wasm = Buffer.from(require('../assets/solver/highs-wasm.js'), 'base64')
+  const optimize = require('../assets/solver/optimize.js')
+  const highs = await engine({
+    instantiateWasm(imports, ready) {
+      WebAssembly.instantiate(wasm, imports).then((w) => ready(w.instance))
+      return {}
+    },
+  })
+  const config = { ...defaults, pool: 5, dual: 2, limited: true }
+  const test = (base, state, rv, mode = 'stars', conf = config) => {
+    const initial = simulate(base, state, GUIDE.crops)
+    const input = farmInput(base, initial, conf, rv, mode)
+    const result = optimize(highs, input)
+    assert(result, 'no solution at level ' + rv)
+    const { plan, next } = replant(base, state, result.growers)
+    const run = simulate(plan, next, GUIDE.crops)
+    assert.equal(initial.grid.supply, run.grid.supply)
+    assert.equal(initial.grid.load, run.grid.load)
+    assert.equal(run.farm.blocked.size, 0)
+    assert.ok(run.farm.ratio >= result.ratio - 1e-6)
+    const minutes = run.farm.crew.flatMap((w) => w.tasks).reduce((s, t) => s + t.minutes, 0)
+    assert(Math.abs(result.minutes - minutes) < 0.01, rv + ' minutes ' + minutes + ' / ' + result.minutes)
+    assert(run.grid.residents >= 0)
+    assert(Number.isFinite(run.net))
+    if (conf.limited) assert(run.grid.farmPrisms <= conf.pool + conf.dual)
+    for (const [i, m] of base.members.entries()) {
+      if (m.farm && !m.farm.reserve) continue
+      assert.equal(next.staff[i], state.staff[i])
+      assert.equal(next.ids[i], state.ids[i])
+    }
+    return { ...run, stars: residential(run.grid, conf, rv), result }
+  }
+  const baseState = fresh(improved)
+  const best = test(improved, baseState, 21)
+  const fast = test(improved, baseState, 21, 'time')
+  assert.equal(best.grid.farmPrisms, 0)
+  assert.equal(best.grid.residents, 18)
+  assert.equal(best.stars.daily, 2760)
+  assert(fast.result.minutes < best.result.minutes)
+  assert(fast.grid.farmPrisms > 0 && fast.grid.farmPrisms < 7)
+  assert(fast.stars.daily < best.stars.daily)
+  assert.equal(starYield(18, config, 21, 6).daily, 2310)
+  assert.equal(starYield(1, config, 21, 6).daily, 270)
+  assert.equal(starYield(18, config, 21, 8).shortage, 1)
+  const empty = fresh(improved)
+  empty.plots.forEach((row) => row.fill(0))
+  const cleared = test(improved, empty, 21)
+  assert.equal(cleared.grid.residents, 25)
+  const bare = replant(improved, empty, [])
+  for (const [key, task, other] of [
+    [4020081, '采集', '收割'],
+    [4020080, '收割', '采集'],
+  ]) {
+    bare.next.plots[0].fill(key)
+    const before = simulate(bare.plan, bare.next, GUIDE.crops)
+    assert(before.farm.blocked.size)
+    const input = farmInput(bare.plan, before, config, 21, 'time')
+    const { growers } = optimize(highs, input)
+    const { plan, next } = replant(improved, bare.next, growers)
+    const after = simulate(plan, next, GUIDE.crops)
+    assert.equal(after.farm.ratio, 1)
+    assert.equal(after.farm.blocked.size, 0)
+    assert(after.farm.jobs.some((j) => j.task === task))
+    assert(!after.farm.jobs.some((j) => j.task === other))
+    assert(Number.isFinite(after.net) && after.net > before.net)
+    if (task === '采集') assert(growers.some((g) => g.id === 1032302))
+  }
+  const wheat = fresh(improved)
+  wheat.plots[0].fill(4001000)
+  wheat.plots[1].fill(0)
+  const packed = test(improved, wheat, 21)
+  assert(packed.farm.ratio > 0 && packed.farm.ratio < 1)
+  wheat.water = false
+  assert(!test(improved, wheat, 21).farm.jobs.some((j) => j.task === '浇水'))
+  let solved = 0
+  for (const [rv, pair] of Object.entries(GUIDE.plans))
+    for (const [mode, base] of pair.entries())
+      for (const b of [base, ...(GUIDE.options[rv]?.[mode] || [])]) {
+        const plan = ordinaryFields(b)
+        const check = test(plan, fresh(plan), +rv, 'stars', { ...config, pool: 0, dual: 0 })
+        assert.equal(check.farm.ratio, 1, 'ordinary plan ' + rv)
+        assert(Math.abs(check.net - plan.net) < 0.001)
+        assert(check.grid.residents >= allocation(plan).residents)
+        solved++
+      }
+  assert.equal(solved, checked)
+  console.log(
+    solved,
+    'dynamic recommendations validated, plus shared rainbow limits, stars, picking and harvesting',
+  )
+}
+checkMix().catch((err) => {
+  console.error(err)
+  process.exitCode = 1
+})

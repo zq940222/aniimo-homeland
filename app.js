@@ -56,7 +56,7 @@ function controls() {
       : `<div class="switch">
   ${btn('rainbow', diamond + (preferGrowers ? '加工虹光优先' : '虹光优先'), rainbow ? 'on' : '', 'aria-pressed="' + rainbow + '"')}
   ${btn('normal', ic('paw-print', 16) + '普通伊莫', !rainbow ? 'on' : '', 'aria-pressed="' + !rainbow + '"')}</div>`
-  }${level > 1 && view !== 'upgrade' ? btn('fieldmode', ic(preferGrowers ? 'circle-check' : 'sprout', 16) + '种植优先普通', 'field-mode', 'aria-pressed="' + preferGrowers + '"') : ''}`
+  }${level > 1 && view !== 'upgrade' ? btn('fieldmode', ic(preferGrowers ? 'circle-check' : 'sprout', 16) + '普通种植预设', 'field-mode', 'aria-pressed="' + preferGrowers + '"') : ''}`
 }
 function heading(icon, title, right = '') {
   return `<div class="head"><h2>${ic(icon, 22)}${title}</h2>${right}</div>`
@@ -119,7 +119,7 @@ function playRule(l) {
 }
 function work(i) {
   let list = p.lines.filter((l) => l.staff.includes(i))
-  let fields = list.some((l) => l.crop) ? ['种植区'] : []
+  let fields = p.members[i].farm || list.some((l) => l.crop) ? ['种植区'] : []
   const sites = [
     ...new Set([
       ...fields,

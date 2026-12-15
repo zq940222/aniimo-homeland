@@ -14,15 +14,15 @@ function addGrowers(guide) {
       if (
         p.preview ||
         guide.pets[f.id] ||
-        f.form === '虹光' ||
-        skills.filter((s) => f.home[s] >= 2).length < 2
+        (!skills.some((s) => f.home[s] >= (f.form === '虹光' ? 4 : 3)) &&
+          skills.filter((s) => f.home[s] >= 2).length < 2)
       )
         continue
       guide.pets[f.id] = {
         name: p.name,
         form: f.form,
         skills: f.home,
-        prism: false,
+        prism: f.form === '虹光',
         family: +p.family,
         fixed: '',
         grower: true,
