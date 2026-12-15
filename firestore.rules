@@ -1,0 +1,52 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{db}/documents {
+    function owns(uid) {
+      return request.auth != null && request.auth.uid == uid;
+    }
+    function verified() {
+      return request.auth != null && request.auth.token.email_verified == true;
+    }
+    function validText(value, max) {
+      return value is string && value.size() <= max && value.matches('(?s).*\\S.*');
+    }
+    function active(post) {
+      return get(/databases/$(db)/documents/guides/$(post)).data.keys().hasAll(['createdAt']);
+    }
+    function validAuthor(data) {
+      return verified() && owns(data.author) && data.createdAt == request.time
+        && validText(data.nickname, 20) && !data.nickname.matches('(?s).*[@\\r\\n].*');
+    }
+    match /guides/{post} {
+      allow get: if true;
+      allow list: if request.query.limit <= 30;
+      allow create: if post.matches('[a-zA-Z0-9]{20}') &&
+        request.resource.data.keys().hasOnly(['author','nickname','title','body','level','createdAt']) &&
+        validAuthor(request.resource.data) &&
+        validText(request.resource.data.title, 60) && validText(request.resource.data.body, 6000) &&
+        request.resource.data.level is int && request.resource.data.level >= 1 && request.resource.data.level <= 25;
+      // Retain only a tombstone so a deleted ID cannot be reused with someone else's comments.
+      allow update: if owns(resource.data.author) && request.resource.data.keys().hasOnly(['removedAt'])
+        && request.resource.data.removedAt == request.time;
+      match /likes/{uid} {
+        allow get: if owns(uid) && active(post);
+        allow list: if active(post);
+        allow create: if verified() && owns(uid) && active(post) &&
+          request.resource.data.keys().hasOnly(['createdAt']) && request.resource.data.createdAt == request.time;
+        allow delete: if owns(uid);
+      }
+      match /comments/{id} {
+        allow read: if active(post);
+        allow create: if active(post) && validAuthor(request.resource.data) &&
+          request.resource.data.keys().hasOnly(['author','nickname','body','createdAt']) &&
+          validText(request.resource.data.body, 600);
+        allow delete: if owns(resource.data.author);
+      }
+    }
+    match /readers/{uid}/saved/{post} {
+      allow read, delete: if owns(uid);
+      allow create: if verified() && owns(uid) && active(post) &&
+        request.resource.data.keys().hasOnly(['createdAt']) && request.resource.data.createdAt == request.time;
+    }
+  }
+}

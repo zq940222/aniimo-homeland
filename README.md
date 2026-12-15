@@ -1,6 +1,6 @@
 # 伊莫家园攻略
 
-离线优先的中文 Web 工具，默认房车 21 级、虹光优先。双击 `index.html` 即可使用。也可在项目目录执行 `python3 -m http.server 5178 --bind 127.0.0.1`，访问 [家园模拟器](http://127.0.0.1:5178/#sim)。网页无外部运行依赖，保存数据只在当前浏览器和当前访问地址下有效。
+离线优先的中文 Web 工具，默认房车 21 级、虹光优先。双击 `index.html` 即可使用。也可在项目目录执行 `python3 -m http.server 5178 --bind 127.0.0.1`，访问 [家园模拟器](http://127.0.0.1:5178/#sim)。规划器可离线使用。模拟草稿只保存在当前浏览器和访问地址下，玩家社区需要联网并接入 Firebase。
 
 [在线使用](https://zq940222.github.io/aniimo-homeland/) · [家园模拟器](https://zq940222.github.io/aniimo-homeland/#sim) · [部署记录](https://github.com/zq940222/aniimo-homeland/actions/workflows/pages.yml)
 
@@ -23,6 +23,31 @@
 - 模拟按推荐配置的稳定时均产量折算，按依赖顺序消耗原料并限制下游产量。同原料优先分给靠前且能开工的产线，不自动重排配方。改变台数按原有单台平均产量缩放，换岗按工种速度和人数比例折算。发电量由发电岗位的人数和能力决定，用电按运行台数计算，电力效率为供电除以用电，最高 120%。设备停产后需在工作伊莫页手动减员才能空出名额。假设运输和食物缺额可补充，地块网格不模拟寻路、实时生长过程和物理覆盖范围。结果供规划参考。
 - 住宅名额按房车容量扣除所有工作伊莫和额外搬运计算。各档是多次求解后去重的候选配置，未遍历所有可能。按[住宅指南](https://gamewith.ai/aniimo/zh-hant/articles/home-building-guide)估算每只每天普通 120 星、单加成 180 星、双加成 270 星，假定名额派满并及时收取。[收集瓶容量](https://www.aniimoverse.com/guides/homeland-priorities)为社区估值，可自行校准。住宅区祈愿星单独统计。
 - [中文译名](https://aniimowiki.dev/zh/homeland/)与[升级资料](https://aniimocamp.com/zh-hans/camp/#season-upgrades)来自社区。图标取自 [Beskor](https://aniimo.gg/database/) 的公开物品与伊莫图鉴，版权归游戏原权利人所有。项目为非官方玩家工具，未获得游戏素材再发布授权。横幅为原创 AI 插画。UI 线框图标来自 Lucide。组件许可在 `licenses/`。
+
+## 玩家攻略和账号
+
+接入 Firebase 后，玩家可使用邮箱和密码注册、验证邮箱、登录、退出、重设密码。浏览和转发公开攻略不要求登录。发布、点赞、收藏和评论需要验证邮箱。公开内容包含昵称和账号标识，邮箱仅交给 Firebase Authentication。其他用户可以看到点赞记录，收藏只对本人可读。关闭标签页后登录会话结束。删除攻略会清掉标题和正文，保留删除时间防止复用原链接，关联评论和点赞会停止展示，数据库内的子集合不会自动清除。
+
+### 生产环境
+
+1. 在 [Firebase 控制台](https://console.firebase.google.com/) 建立 Spark 方案的独立项目，添加一个 Web 应用。启用 Authentication 中的邮箱和密码方式，配置授权域名 `zq940222.github.io`，检查邮件模板。不要启用短信登录或结算。
+2. 创建默认 Cloud Firestore 数据库，采用生产模式。用已登录的 Firebase CLI 执行 `firebase deploy --only firestore:rules --project 项目ID`。规则更新后需重新部署规则。仅在该攻略站的专用项目中部署。
+3. 在 GitHub 仓库的 Actions Variables 中设置 `FIREBASE_WEB_CONFIG`，填入 Web 应用配置 JSON，包含 `projectId`、`apiKey`、`authDomain`、`appId`。这些字段会出现在网页中。切勿放入服务账号、私钥、密码或访问令牌。重新运行 Pages 工作流。
+4. 验证公开网站上的邮箱注册、邮件链接、找回密码和双账号互动。请关注[认证发信上限](https://firebase.google.com/docs/auth/limits)和 [Firestore 免费额度](https://firebase.google.com/docs/firestore/quotas)。SDK 随站点发布，登录与同步仍依赖 Firebase 接口可用。
+
+未设置变量时，构建会保留原有规划器并隐藏社区入口。无配置的本地文件也不会连接生产环境。
+
+### 本机模拟
+
+在项目根目录用 Firebase CLI 和 Java 21 或更高版本运行 `firebase emulators:start --only auth,firestore --project demo-aniimo`。另开终端执行下列命令。
+
+```sh
+node tools/check-community.cjs
+node tools/prepare-site.cjs --emulators
+python3 -m http.server 5179 --bind 127.0.0.1 --directory _preview
+```
+
+访问 [本地玩家攻略](http://127.0.0.1:5179/#community)。仅使用虚构邮箱和测试密码，验证或重置链接见模拟器终端。测试数据库与生产隔离，重启默认不保留数据。构建工具会校验 Firebase SDK 的 SHA-256，也可以通过 `FIREBASE_SDK_DIR` 指定已缓存的官方 SDK 目录。
 
 ## 自动部署
 

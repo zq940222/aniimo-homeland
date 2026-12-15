@@ -1,0 +1,295 @@
+#account[hidden] {
+  display: none;
+}
+#account {
+  background: var(--mint);
+  color: var(--green);
+  border-radius: 24px;
+  padding: 8px 15px;
+  max-width: 116px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  overflow: hidden;
+  display: block;
+  font-size: 14px;
+  font-weight: 700;
+}
+.top:has(#account:not([hidden])) {
+  gap: 26px;
+}
+.top:has(#account:not([hidden])) nav {
+  gap: 23px;
+}
+.top:has(#account:not([hidden])) #help {
+  white-space: nowrap;
+}
+.club,
+.club-form {
+  overflow-wrap: anywhere;
+}
+.club {
+  max-width: 930px;
+  margin: auto;
+  padding: 22px 32px 28px;
+}
+.club-tabs,
+.club-by,
+.club-tools,
+.club-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+.club-tabs {
+  border-bottom: 1px solid var(--edge);
+  gap: 28px;
+}
+.club-tabs a {
+  font-size: 16px;
+  font-weight: 650;
+  color: var(--muted);
+  padding: 0 0 14px;
+}
+.club-tabs a[aria-current] {
+  color: var(--green);
+  box-shadow: 0 3px var(--green);
+}
+.club-card {
+  display: block;
+  padding: 22px 0;
+  border-bottom: 1px solid var(--edge);
+  color: var(--ink);
+}
+.club-card:last-child {
+  border: 0;
+  padding-bottom: 0;
+}
+.club-by {
+  color: var(--muted);
+  font-size: 13px;
+  gap: 10px;
+}
+.club-level,
+.demo {
+  display: inline-block;
+  padding: 4px 9px;
+  font-weight: 650;
+  border-radius: 8px;
+  font-size: 13px;
+  color: #0a664e;
+  background: #e5f7eb;
+}
+.demo {
+  color: #7e470d;
+  background: #fff5df;
+}
+.club-card h3,
+.club article h2 {
+  font-size: 20px;
+  margin: 12px 0 4px;
+  display: block;
+}
+.club-card:hover h3 {
+  color: var(--green);
+}
+.club-card p {
+  margin: 0;
+  color: #516a60;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.club-empty {
+  padding: 45px 10px 25px;
+  text-align: center;
+  color: var(--muted);
+}
+.club-empty svg {
+  color: var(--green);
+}
+.club-empty + .primary,
+.club .light-btn {
+  display: flex;
+  margin: 6px auto 14px;
+}
+.club article {
+  padding: 18px 0;
+  border-bottom: 1px solid var(--edge);
+}
+.club article h2 {
+  font-size: 25px;
+}
+.club .prose {
+  white-space: pre-wrap;
+  line-height: 1.9;
+  margin: 15px 0 22px;
+}
+.club-tools button,
+.light-btn {
+  border-radius: 12px;
+  border: 1px solid #dae6dd;
+  padding: 9px 13px;
+  font-size: 14px;
+  font-weight: 600;
+}
+.club-tools .chosen,
+.club-tools button:hover,
+.light-btn:hover {
+  background: var(--mint);
+  color: var(--green);
+  border-color: #98d5bb;
+}
+.comment {
+  border-bottom: 1px solid var(--edge);
+  margin: 16px 0;
+}
+.comment .prose {
+  margin: 6px 0 14px;
+}
+.remove {
+  margin-left: auto;
+  color: #a13d29;
+}
+.club-form {
+  display: grid;
+  gap: 15px;
+  margin-top: 16px;
+}
+.club-form p,
+.club-form h3 {
+  margin: 0;
+}
+.club-form small,
+.club-form p {
+  color: var(--muted);
+}
+.club-form label {
+  font-size: 14px;
+  font-weight: 600;
+  display: grid;
+  gap: 6px;
+}
+.club-form input,
+.club-form select,
+.club-form textarea,
+.share-link {
+  font-family: inherit;
+  font-weight: 400;
+  font-size: 16px;
+  line-height: 1.6;
+  color: var(--ink);
+  width: 100%;
+  min-width: 0;
+  border: 1px solid #cddbd3;
+  border-radius: 11px;
+  background: #fcfefb;
+  padding: 10px 12px;
+  resize: vertical;
+}
+.club-form textarea:focus,
+.club-form input:focus,
+.club-form select:focus {
+  outline: 2px solid #95d8b3;
+  outline-offset: 1px;
+}
+.club-row {
+  justify-content: space-between;
+  font-size: 14px;
+  color: var(--green);
+}
+.feedback {
+  color: #874612;
+  font-size: 14px;
+  line-height: 1.6;
+}
+.feedback:empty {
+  display: none;
+}
+#community-status:not(:empty) {
+  padding-top: 15px;
+}
+.club-form .primary {
+  min-height: 44px;
+}
+.club-row .primary {
+  margin-left: auto;
+}
+@media (max-width: 1110px) {
+  .top:has(#account:not([hidden])) {
+    gap: 14px;
+  }
+  .top:has(#account:not([hidden])) nav {
+    gap: 14px;
+  }
+  .top:has(#account:not([hidden])) nav a {
+    gap: 5px;
+    font-size: 14px;
+  }
+}
+@media (max-width: 1000px) {
+  .top:has(#account:not([hidden])) {
+    height: auto;
+    flex-wrap: wrap;
+    padding-top: 12px;
+    gap: 0 12px;
+  }
+  .top:has(#account:not([hidden])) nav {
+    order: 3;
+    width: 100%;
+    justify-content: space-between;
+    height: 50px;
+    margin-top: 6px;
+    gap: 0;
+  }
+}
+@media (max-width: 610px) {
+  .top:has(#account:not([hidden])) nav a {
+    font-size: 13px;
+  }
+  .top:has(#account:not([hidden])) nav svg {
+    display: none;
+  }
+  #account {
+    max-width: 80px;
+    font-size: 13px;
+    padding: 7px 12px;
+  }
+  .club {
+    padding: 16px;
+  }
+  .club-tabs {
+    gap: 15px;
+  }
+  .club-tabs a {
+    font-size: 14px;
+  }
+  .club-tools {
+    gap: 6px;
+  }
+  .club-tools button {
+    padding: 8px;
+    font-size: 13px;
+    gap: 4px;
+  }
+  .club article h2 {
+    font-size: 21px;
+  }
+}
+@media (max-width: 390px) {
+  .top:has(#account:not([hidden])) nav a {
+    font-size: 12px;
+  }
+  .top:has(#account:not([hidden])) #help {
+    font-size: 0;
+    gap: 0;
+  }
+  .top:has(#account:not([hidden])) {
+    gap: 0 7px;
+  }
+  .club-tools button {
+    padding: 7px 6px;
+  }
+}

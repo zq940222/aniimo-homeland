@@ -6,6 +6,7 @@ const views = {
   sim: ['layout-grid', '家园模拟器'],
   team: ['paw-print', '工作伊莫'],
   upgrade: ['circle-arrow-up', '升级清单'],
+  ...(community ? { community: ['book-open', '玩家攻略'] } : {}),
 }
 const ic = (name, size = 18) =>
   `<svg aria-hidden="true" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${SYMBOLS[name]}</svg>`
@@ -157,11 +158,16 @@ function production() {
     }</section>`
 }
 function render() {
-  view = Object.hasOwn(views, location.hash.slice(1)) ? location.hash.slice(1) : 'plan'
+  const page = location.hash.slice(1).split('/')[0]
+  view = Object.hasOwn(views, page) ? page : 'plan'
   p = selectPlan()
-  const title = { plan: '家园生产规划', sim: '家园模拟器', team: '工作伊莫搭配', upgrade: '房车升级清单' }[
-    view
-  ]
+  const title = {
+    plan: '家园生产规划',
+    sim: '家园模拟器',
+    team: '工作伊莫搭配',
+    upgrade: '房车升级清单',
+    community: '玩家攻略',
+  }[view]
   document.title = title + ' · 伊莫家园攻略'
   $('nav').innerHTML = Object.entries(views)
     .map(
@@ -171,6 +177,11 @@ function render() {
     .join('')
   $('#help').innerHTML = ic('circle-help') + '数据说明'
   $('h1').textContent = title
+  if (view === 'community') {
+    $('#allocation').innerHTML = ''
+    community.render()
+    return
+  }
   controls()
   let content
   if (view === 'upgrade') content = upgrade()

@@ -23,9 +23,10 @@ jobs:
         run: |
           for file in *.js; do node --check "$file"; done
           node tools/check.cjs
-          mkdir _site
-          cp index.html style.css app.js simulator.js homeland.js guide-data.js symbols.js _site/
-          cp -R assets licenses _site/
+      - name: Prepare website
+        env:
+          FIREBASE_WEB_CONFIG: ${{ vars.FIREBASE_WEB_CONFIG }}
+        run: node tools/prepare-site.cjs
       - uses: actions/upload-pages-artifact@v4
         with:
           path: _site
