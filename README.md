@@ -1,6 +1,6 @@
 # 伊莫家园攻略
 
-离线优先的中文 Web 工具，默认房车 21 级、虹光优先。双击 `index.html` 即可使用。也可在项目目录执行 `python3 -m http.server 5178 --bind 127.0.0.1`，访问 [家园模拟器](http://127.0.0.1:5178/#sim)。规划器可离线使用。模拟草稿只保存在当前浏览器和访问地址下，玩家社区需要联网并接入 Firebase。
+离线优先的中文 Web 工具，默认房车 21 级、加工虹光优先、种植优先普通。双击 `index.html` 即可使用。也可在项目目录执行 `python3 -m http.server 5178 --bind 127.0.0.1`，访问 [家园模拟器](http://127.0.0.1:5178/#sim)。规划器可离线使用。模拟草稿只保存在当前浏览器和访问地址下，玩家社区需要联网并接入 Firebase。
 
 [在线使用](https://zq940222.github.io/aniimo-homeland/) · [家园模拟器](https://zq940222.github.io/aniimo-homeland/#sim) · [伊莫图谱](https://zq940222.github.io/aniimo-homeland/#dex) · [配队攻略](https://zq940222.github.io/aniimo-homeland/#dex/teams) · [携带物](https://zq940222.github.io/aniimo-homeland/#dex/gear) · [部署记录](https://github.com/zq940222/aniimo-homeland/actions/workflows/pages.yml)
 
@@ -18,6 +18,10 @@
 
 ## 种植兼岗
 
+默认开启「种植优先普通」。先固定非种植岗位，再由 HiGHS 按技能等级和可用工时安排普通形态专职种植。优先节省名额，同等人数优先多项能力。已经承担其他工作的虹光伊莫仍可用剩余工时帮忙。关闭开关可查看原排班，两套模拟草稿分开保存。
+
+21 级均衡档用基础莲冠龙 2 只、基础蟹葱葱 2 只和海滨水露露 3 只。预测日净收入约 1612.91 万家园币，住宅名额从 17 增至 18。按每只每天 120 星且无额外加成计算，每天约 2160 星。
+
 工作伊莫和模拟器按配方列出土系开垦、草系播种、水系浇水，以及草系采集或暗系收割。每只每小时共 60 分钟，按预设中非种植岗位占用的时间先作预留。由种植组按自身全部相关能力分担各道工序，搬运维持独立预算。工时按能力等级、作物轮次、每道工序 0.5 分钟的走动估值及开启自动浇水时的两次浇水计算。缺岗的作物单独停产，其余按能共同完成的最大比例估算。
 
 在模拟器中点击「试算少派 1 只」，可尝试减员并至多换一组专职种植伊莫。只列出模拟作物工时充足、各产线不减产、净收入不降低的搭配。每次试算仅释放一个名额，未遍历所有排班。派驻、移动时间和实际产量仍需游戏内确认。
@@ -25,11 +29,12 @@
 ## 伊莫图谱与配队
 
 - **图谱** 收录 137 种伊莫的 293 个战斗形态。可按名称、技能、属性、定位、家园能力及虹光筛选。不同形态共用该种的立绘，点开切换形态查看数值。虹光胖胖獭、虹光花舞兰另有家园记录，缺少战斗数据。
-- **配队** 默认展示 S2 的 11 套 PvE 出场顺序、关键技能、携带物与替换思路。按社区阵容和机制推演区分，早期 11 套另存为旧版参考。没有收录阵容的形态按属性和定位试配，技能联动未经实战核验。
+- **配队** 默认展示 S2 的 12 套 PvE 出场顺序、每位成员的两招推荐、终结技、特性条件、携带物与替换思路。按社区阵容和机制推演区分，早期 11 套另存为旧版参考。没有收录阵容的形态按属性和定位试配，技能联动未经实战核验。
+- **双獭流水队** 可选择三只伊莫的性别，分别核对[漂漂獭的魅力四射](https://aniimotools.dev/zh-cn/creatures/piopiota/)能否强化星骑士和[胖胖獭的出风头](https://aniimotools.dev/zh-cn/creatures/panpanta/)能否由漂漂獭触发。请先确认个体的实际特性。
 - **携带物** 31 种携带物可按名称、效果和伊莫检索。查看获取途径时请在游戏内确认首领奖励条件和商店库存。选择品质、拖动等级可查看基础加成和累计经验，试算不包含进阶效果。
-- 2026-12-15 参考[官方 S2 与补丁公告](https://steamcommunity.com/app/4126040/allnews/?l=schinese)、[AniimoTools 物种和形态](https://aniimotools.dev/zh-cn/planner/damage/)、[携带物](https://aniimotools.dev/systems/held-items/)、[技能库](https://aniimo.th.gl/zh-CN/db/skills)和[社区阵容](https://aniimoguide.com/best-teams)。S2 新增图标与数据来自 AniimoTools。阵容内附技能和视频链接，短视频只依据公开标题及说明作为延伸阅读。新增形态的候选技能按物种技能与属性筛选，未逐项验证可装备性。鸣海螺与号胜象为 12 月 18 日活动预览。
+- 2026-12-15 参考[官方 S2 与补丁公告](https://steamcommunity.com/app/4126040/allnews/?l=schinese)、[AniimoTools 物种和形态](https://aniimotools.dev/zh-cn/planner/damage/)、[携带物](https://aniimotools.dev/systems/held-items/)、[技能库](https://aniimo.th.gl/zh-CN/db/skills)和[社区阵容](https://aniimoguide.com/best-teams)。S2 新增图标与数据来自 AniimoTools。阵容内附技能和视频链接，短视频只依据公开标题及说明作为延伸阅读。按形态限制筛选技能。无专门攻略的伊莫按资料中的默认技能和可用列表试配，实际解锁情况以游戏为准。鸣海螺与号胜象为 12 月 18 日活动预览。
 - 早期战斗与配装数据、立绘和物品图标来自 [Aniimo Wiki 图鉴](https://aniimowiki.dev/zh/aniimo/)和[携带物目录](https://aniimowiki.dev/zh/held-items/)，游戏素材权利归原权利人。搭配参考 [Wiki 阵容](https://aniimowiki.dev/zh/best-teams/)、[元素配队](https://www.enjoygm.com/zh-TW/blog/aniimo/aniimo-elemental-team-comps)及[开荒攻略](https://gl.ali213.net/html/2026-9/1810881.html)。社区数据可能与当前游戏版本有差异。
-- 已提交静态数据，网站运行不依赖外部图鉴服务。如需重新生成，用 `python3 tools/build-atlas.py 资料目录` 读取本地的 `dex.html`、`held-items.html`、`held/<道具英文标识>.html`、`art/*.webp` 和 Aniimax E-mode 的 `aniimo_homeland.csv`。另需将 AniimoTools 伤害计算器的本地物种清单保存到 `s2/calc.json`、技能分片保存到 `s2/s0.json` 至 `s2/s7.json`，以及相关图标保存到 `s2/art/`。运行 `node tools/check-atlas.cjs` 核对形态、技能、家园能力、阵容、素材与强化上限。
+- 已提交静态数据，网站运行不依赖外部图鉴服务。如需重新生成，用 `python3 tools/build-atlas.py 资料目录` 读取本地的 `dex.html`、`held-items.html`、`held/<道具英文标识>.html`、`art/*.webp` 和 Aniimax E-mode 的 `aniimo_homeland.csv`。另需将 AniimoTools 伤害计算器的本地物种清单保存到 `s2/calc.json`、技能分片保存到 `s2/s0.json` 至 `s2/s7.json`，配装分片保存到 `s2/build-kit0.json` 至 `s2/build-kit7.json`，相关图标保存到 `s2/art/`。运行 `node tools/check-atlas.cjs` 核对形态、技能、家园能力、阵容、素材与强化上限。
 
 ## 数据与边界
 
@@ -71,5 +76,6 @@ python3 -m http.server 5179 --bind 127.0.0.1 --directory _preview
 ## 维护
 
 - 运行 `node tools/check.cjs` 核对 105 套预设、收益、名额、供电、性格冲突、星星产出、配方、替换和缺料行为。网页仅依赖根目录的 HTML、CSS、JS 和 assets 文件。
+- 家园币使用 [物品 1010](https://aniimotools.dev/assets/items/ui_item_1010.webp)，虹光角标参考 [AniimoTools 遭遇图标](https://aniimotools.dev/zh-cn/encounter/)。
 - `tools/solve.cjs` 与 `tools/build.cjs` 用于重新生成静态数据。备好外部工作目录，内含上游 `aniimo-homeland-planner-main/`（含其 vendor）、英中词典 `names.json`，以及已获准使用的 `ui_item_<ID>.webp`、`UI_PetHead_<ID>.webp` 图标。基础形态头像可使用五位物种号。构建脚本亦支持上游同名 PNG 回退。
-- 将 `tools/solve.cjs` 和 `tools/season.cjs` 复制到上游目录，进入该目录后运行 `node solve.cjs --all`。单独重算可指定档位，如 `node solve.cjs 21p 21p_21`。后缀的数字是求解时预留的工时预算，最终住宅名额按实际排班人数重新计算。返回本项目根目录，执行 `node tools/build.cjs <外部工作目录>`，再跑检查。网站无需下载或执行求解器。
+- 将 `tools/solve.cjs` 和 `tools/season.cjs` 复制到上游目录，进入该目录后运行 `node solve.cjs --all`。单独重算可指定档位，如 `node solve.cjs 21p 21p_21`。后缀的数字是求解时预留的工时预算，最终住宅名额按实际排班人数重新计算。返回本项目根目录，确认已生成 `atlas-data.js`，执行 `node tools/build.cjs <外部工作目录>`，再跑检查。网站无需下载或执行求解器。

@@ -189,3 +189,43 @@ const mixed = farmSchedule(one, pair, [crop, { c: GUIDE.crops[4001008], rate: 60
 assert(mixed.blocked.get(4001008).includes('暗系收割'))
 assert.equal(mixed.ratio, single.ratio)
 console.log('Farm task sharing, harvest requirements, water toggle and RV21 residence tradeoff validated')
+
+const ordinaryFields = vm.runInContext('ordinaryFields', sandbox)
+assert.equal(GUIDE.items[1010], '家园币')
+assert.notEqual(GUIDE.icons[1010], GUIDE.icons[1011])
+for (const image of ['assets/prismana.webp', 'assets/icons/' + GUIDE.icons[1010]]) {
+  assert.equal(fs.readFileSync(image).toString('ascii', 8, 12), 'WEBP')
+}
+let growersChecked = 0
+for (const [rv, plans] of Object.entries(GUIDE.plans)) {
+  for (const [mode, base] of plans.entries()) {
+    for (const original of [base, ...(GUIDE.options[rv]?.[mode] || [])]) {
+      const plan = ordinaryFields(original)
+      const result = simulate(plan, fresh(plan), GUIDE.crops)
+      assert(Math.abs(result.net - original.net) < 0.001, 'Farm income at ' + rv)
+      assert.equal(result.farm.blocked.size, 0)
+      assert.equal(result.farm.ratio, 1)
+      assert(result.grid.residents >= allocation(original).residents)
+      assert(
+        plan.members.every((m) => m.jobs.length && (!m.farm || m.farm.reserve || !GUIDE.pets[m.id].prism)),
+      )
+      for (const line of [...plan.lines, ...plan.devices]) {
+        assert(line.staff.every((i) => plan.members[i]))
+        if (line.crop) assert(line.staff.length)
+      }
+      growersChecked++
+    }
+  }
+}
+assert.equal(growersChecked, checked)
+const improved = ordinaryFields(balanced)
+assert.equal(improved.freed, 1)
+assert.equal(allocation(improved).residents, 18)
+const crew = improved.members.filter((m) => m.farm)
+assert.equal(
+  crew.reduce((sum, m) => sum + m.count, 0),
+  7,
+)
+assert.equal(starYield(18, defaults, 21).daily, 2160)
+for (const skill of ['水', '草', '土', '暗']) assert(crew.some((m) => GUIDE.pets[m.id].skills[skill]))
+console.log(growersChecked, 'ordinary field plans and RV21 coverage validated')

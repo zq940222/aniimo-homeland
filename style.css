@@ -248,16 +248,8 @@ h1 {
   width: 16px;
   height: 18px;
   flex: none;
-  background: conic-gradient(from 210deg, #7d7cff, #4cdfeb, #a6ffb1, #fff478, #ff98ca, #c488fe, #7d7cff);
-  clip-path: polygon(50% 0, 98% 38%, 50% 100%, 2% 38%);
-  position: relative;
-}
-.prism:after {
-  content: '';
-  position: absolute;
-  inset: 16% 20%;
-  background: linear-gradient(150deg, #fff, #ffeaff55 50%, #82e9ff);
-  clip-path: inherit;
+  background: url(assets/prismana.webp) center / contain no-repeat;
+  filter: drop-shadow(0 1px 1px #46305d99);
 }
 .dashboard {
   display: grid;
@@ -570,10 +562,11 @@ i:not(.prism) {
 }
 .face .prism {
   position: absolute;
-  bottom: -1px;
+  bottom: -2px;
   right: -2px;
-  width: 15px;
-  height: 17px;
+  width: 19px;
+  height: 19px;
+  filter: drop-shadow(0 0 1px #452967) drop-shadow(0 1px 1px #34205099);
 }
 .petinfo {
   display: grid;
@@ -2040,4 +2033,140 @@ body:has(dialog[open]) {
   gap: 16px;
   flex-wrap: wrap;
   margin: 12px 0;
+}
+
+.field-mode {
+  border-radius: 13px;
+  background: #fffffff2;
+  font-weight: 650;
+  padding: 0 14px;
+  height: 48px;
+  color: #577068;
+  border: 1px solid white;
+  font-size: 14px;
+  box-shadow: 0 3px 12px #284f3520;
+}
+.field-mode[aria-pressed='true'] {
+  color: var(--green);
+  background: #effef4;
+  border-color: #79c8a4;
+}
+.field-summary {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  font-size: 14px;
+  margin-bottom: 10px;
+}
+.field-skills {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+  margin-top: 12px;
+}
+.field-skills span {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  border: 1px solid #d3e9dd;
+  background: white;
+  padding: 8px;
+  border-radius: 10px;
+  font-size: 12px;
+  color: #4a655c;
+}
+.field-skills b {
+  font-size: 14px;
+  color: var(--green);
+}
+.field-skills .idle,
+.field-skills .idle b {
+  color: var(--muted);
+  background: #f5f6f4;
+}
+.field-skills .missing,
+.field-skills .missing b {
+  color: #a14a22;
+  background: #fff3e5;
+}
+.farm-board .grower-info {
+  color: var(--green);
+}
+.assigned .face .prism {
+  width: 14px;
+  height: 14px;
+}
+@media (max-width: 760px) {
+  .field-mode {
+    height: 37px;
+    font-size: 13px;
+    padding: 0 10px;
+  }
+  .field-summary {
+    font-size: 13px;
+  }
+}
+@media (max-width: 600px) {
+  .controls:has(.field-mode) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .controls:has(.field-mode) .switch {
+    grid-row: 2;
+    grid-column: 1/-1;
+  }
+  .controls:has(.field-mode) .level {
+    width: 100%;
+    justify-content: space-between;
+  }
+  .controls:has(.field-mode) .switch button {
+    padding: 0 5px;
+    white-space: nowrap;
+    flex: 1;
+  }
+  .controls:has(.field-mode) .choice {
+    white-space: nowrap;
+    font-size: 12px;
+  }
+  .controls:has(.field-mode) .step {
+    min-width: 19px;
+    width: 23px;
+  }
+  .field-skills {
+    grid-template-columns: 1fr 1fr;
+  }
+  .field-mode {
+    font-size: 12px;
+    padding: 0 6px;
+    gap: 3px;
+  }
+}
+@media (max-width: 370px) {
+  .controls:has(.field-mode) .choice svg {
+    display: none;
+  }
+  .controls:has(.field-mode) .choice b {
+    font-size: 15px;
+  }
+  .controls:has(.field-mode) .choice {
+    gap: 1px;
+  }
+}
+
+img.home-coin {
+  width: 1.2em;
+  height: 1.2em;
+  margin-right: 0.2em;
+  vertical-align: -0.22em;
+}
+.money img.home-coin {
+  width: 0.94em;
+  height: 0.94em;
+  vertical-align: -0.12em;
+}
+.sale b {
+  white-space: nowrap;
+}
+dialog [data-action='sim-assign'] .petinfo > span {
+  white-space: normal;
 }

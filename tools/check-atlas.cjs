@@ -65,3 +65,33 @@ console.log(
   teams.length,
   'teams validated',
 )
+
+const { kitFor, otterCheck } = vm.runInContext('Atlas', ctx)
+for (const p of pets)
+  for (const f of p.forms) {
+    if (f.homeOnly) continue
+    const k = kitFor(p, f)
+    assert.equal(new Set(k.active).size, 2, p.name)
+    assert(
+      k.active.every((s) => s !== f.ult && f.moves.includes(s)),
+      p.name,
+    )
+  }
+for (const t of teams)
+  for (const { pet, f, move } of t.steps) {
+    const k = kitFor(pet, f, move)
+    assert(k.trait && k.tip && k.ult && f.moves.includes(k.ult), pet.name)
+    assert.equal(new Set(k.active).size, 2)
+    assert(k.active.includes(move) || k.ult === move, t.title)
+    assert(k.active.every((s) => s !== k.ult && f.moves.includes(s)))
+  }
+const dragon = pets.find((p) => p.name === '莹冰龙')
+for (const f of dragon.forms) assert.equal(kitFor(dragon, f).active.includes('流光弹'), f.form === '虹光')
+const pair = teams.find((t) => !t.old && t.title === '双獭流水队')
+for (const trait of ['魅力四射', '出风头']) assert(pair.steps.some((s) => kitFor(s.pet, s.f).trait === trait))
+for (const g of ['m', 'f']) {
+  assert.match(otterCheck(g, g), /未满足/)
+  assert.match(otterCheck(g, g === 'm' ? 'f' : 'm'), /异性条件满足/)
+  assert.match(otterCheck(g, ''), /待选择/)
+}
+console.log('Form-specific active skills, ultimates, trait notes and otter conditions validated')

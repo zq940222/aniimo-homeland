@@ -79,6 +79,263 @@ const Atlas = (() => {
   }
 
   // Members are listed in play order. Pin both the form and the featured move.
+  // Suggested actives, trait to check on this individual, and rotation notes.
+  const loadouts = {
+    甜妮妮: [
+      '甜鱼浪潮',
+      '弹弹布丁',
+      '糖分爆表',
+      '先开甜鱼浪潮。技能或终结技造成伤害后，队友的冰系技能增伤只持续 6 秒，切冰系主力前再用弹弹布丁命中。',
+    ],
+    浪海象: [
+      '破冰掀浪',
+      '回旋冰爆',
+      '寒潮回流',
+      '冰系队友有护盾时回能更快。把极光之壁留到主力登场前，盾破后别再按加速计算。',
+    ],
+    莹冰龙: [
+      '治愈之水',
+      '流水弹',
+      '水之灵',
+      '在水环境里放技能更省能量。队友掉血再用治愈之水，其余时间用流水弹补伤害。',
+    ],
+    冰海翼: [
+      '寒流冰袭',
+      '急冻霜爆',
+      '冰海寒霜',
+      '开寒流冰袭后穿插普攻叠霜痕。看准同一目标有 10 层再用急冻霜爆，引爆后可获得 8 秒护盾。',
+    ],
+    晶壳蟹: ['冰砾飞舞', '冰刺', '霜蚀破甲', '先叠冰异常，超过 5 层时击破更快，再集中交击破技能。'],
+    美梦蝶: [
+      '蝶梦光波',
+      '能量球',
+      '能量充盈',
+      '能量上限提高 10 点。先用蝶梦光波给队伍补能，再看余量决定是否用能量球。',
+    ],
+    魔海蝶: [
+      '魔化海蝶',
+      '魔爪乱舞',
+      '狂厄秉性',
+      '魔化后接魔爪乱舞。生命降到一半时击破加成已达上限，及时解除魔化换盾。魔影裁决不能直接击溃首领。',
+    ],
+    霜锋狼: ['回旋冰刃', '霜刺尾击', '蚀骨霜风', '等目标冰异常超过 5 层再上场，利用额外暴击打回旋冰刃。'],
+    烈行龟: [
+      '烬火猛冲',
+      '爆裂焰迹',
+      '蒸汽火炉',
+      '全队施加火异常都能攒热压，最多 20 层。先叠层，主力上场前用爆裂焰迹消耗。',
+    ],
+    獠焰甲: [
+      '灼火悍冲',
+      '灼浪喷涌',
+      '燎原焰甲',
+      '先用灼火悍冲攒转速。追加层数不刷新持续时间，快到期就用灼浪喷涌。',
+    ],
+    贝瑟斯: [
+      '电荷涌泉',
+      '动感音浪',
+      '超负荷',
+      '能量低于 20 时放技能可回能。把电荷涌泉留在队友高耗能技能之前。',
+    ],
+    狼斗士: [
+      '火焰飞踢',
+      '烬燃爆轰',
+      '炽焰',
+      '对属性克制的目标有额外伤害。烬燃爆轰蓄满会耗尽剩余能量，补能后优先蓄力。',
+    ],
+    岩球郎: [
+      '粘土球',
+      '岩岩冲撞',
+      '岩石赋能',
+      '单独用粘土球直接挂瓦解。搭配摩托郎时，先用岩岩冲撞造石堆，再让泥球漂移撞碎。',
+    ],
+    蛮斗蟹: ['蛮斗', '索财刀法', '夺金激励', '交替施放不同技能，贴近捡起掉落的金币才能提高击破效率。'],
+    魔陶偶: [
+      '裂陶锋芒',
+      '泥拳快打',
+      '灵活拼装',
+      '牵制模式先用裂陶锋芒，再用泥拳快打切炮击模式。切换后的 10 秒内集中输出。',
+    ],
+    水涟涟: [
+      '潮息共鸣',
+      '漩水露滴',
+      '水露潮潮',
+      '目标至少有 10 层元素异常时，让水系队友攻击。额外效果取决于其中的水异常层数。',
+    ],
+    飞流翼: ['瀑落成潭', '腾流冲击', '涡轮增压', '先造水滩。技能或终结技后穿插强化普攻，最多储存 2 层。'],
+    留声螺: [
+      '回响之音',
+      '浪流牵引',
+      '潮曲留响',
+      '水系队友暴击攒音符，最多 6 枚。技能命中会消耗 2 枚，主力缺能量时开汐海留声。',
+    ],
+    星骑士: [
+      '流水猛击',
+      '流水斩',
+      '逐浪之心',
+      '入水或吸水后水强化持续 20 秒。让流水猛击覆盖水滩，再靠水用流水斩，三段全中可追击。',
+    ],
+    雷光貂: [
+      '雷光十字',
+      '充能冲击',
+      '电力续航',
+      '技能累计暴击 6 次进入超载，期间技能更省能量，但不能积攒终结技能量。',
+    ],
+    吊灯水母: [
+      '电能冲击',
+      '电能激荡',
+      '弧光瞬爆',
+      '队友获得技能增益后额外获得 20 秒电强化。需要治疗时按住电能冲击，让电系队友留在范围内。',
+    ],
+    疾雷耶: ['雷电场', '雷霆刻印', '空雷契约', '先挂雷电场，攻击命中叠到 30 层后，用技能或终结技触发强化。'],
+    莲冠龙: [
+      '活力花丛',
+      '绿叶旋风',
+      '自然之力',
+      '在主力脚下放活力花丛再退场。莲冠龙在后台时，队友每放 3 次技能可生成草地。',
+    ],
+    枯木鳄: [
+      '枯木逢春',
+      '鳄口之噬',
+      '枯木腐朽',
+      '要用技能或终结技打出伤害才能降低草抗。命中后立即换草系主力，减抗持续 10 秒。',
+    ],
+    彩虹鸢尾: ['鸢影', '疾旋花雨', '聚芳', '先用鸢影召出分身，再用疾旋花雨或普攻末段触发分身光束。'],
+    巫帽草: [
+      '亢奋魔音',
+      '黑洞领域',
+      '恶作剧',
+      '每 18 秒可用下一次技能命中施加诅咒。诅咒持续 10 秒，让暗系队友普攻回能。',
+    ],
+    盔卫士: [
+      '破防猛击',
+      '立体防御',
+      '防破共鸣',
+      '利用击破加成优先用破防猛击削条。敌人准备重击时用立体防御。',
+    ],
+    香氛鸟: [
+      '暗香铭印',
+      '花霰凋零',
+      '危险香气',
+      '造成伤害可降暗抗 20 秒。挂上暗香后换暗系队友打普攻，技能吃不到暗香的普攻加成。',
+    ],
+    淬刃螳螂: [
+      '暗影突袭',
+      '镰影轮舞',
+      '狂热战意',
+      '突袭贴近后穿插普攻。击败敌人才有 20 秒增伤，最多 2 层，单打首领时别预先算入。',
+    ],
+    银盔龙: ['疾风冲撞', '疾风反击', '反击大师', '受击后 10 秒内击破更快。抓住反击机会接疾风冲撞。'],
+    咕惑枭: [
+      '迷波回源',
+      '风弹疗法',
+      '掠风拾息',
+      '先瞄准打中迷波回源。风系暴击可以回能，两次触发至少间隔 0.5 秒。',
+    ],
+    侦探蝠: [
+      '弱点探测',
+      '战术踢击',
+      '正义审判',
+      '探测时把弱点保持在中心约 0.8 秒。技能挂上减益后，全队获得 20 秒风强化。',
+    ],
+    迷瞳翼: [
+      '羽刃追芒',
+      '迷瞳棱光',
+      '折光羽阵',
+      '普攻命中每 3 秒最多掉一根羽毛。趁 15 秒内场上有三根羽毛时用迷瞳棱光。',
+    ],
+    日耀狮: [
+      '沐浴圣光',
+      '圣光轰击',
+      '太阳之力',
+      '用沐浴圣光准备，普攻 4 次触发金日之环，再用强化的圣光轰击。',
+    ],
+    沐羽鸟: ['泡影汇聚', '泡泡来喽', '泡沫', '每隔 12 秒，下一次技能可以造水滩。留给需要吸水的队友。'],
+    漂漂獭: [
+      '冲浪',
+      '浪涌',
+      '魅力四射',
+      '与漂漂獭异性的队友获得 16%–28% 水元素强化。冲浪造 4 处水滩，浪涌治疗会吸走附近水滩，主力出手前尽量保留。',
+    ],
+    胖胖獭: [
+      '击水之盾',
+      '水炮轰炸',
+      '出风头',
+      '登场时队里要有与自己异性的羞羞獭家族成员。变粉后击破效率提高 30%，持续 15 秒，冷却 20 秒。开盾后用水炮轰炸造水滩。',
+    ],
+    卷齿鲨: [
+      '破浪鲨袭',
+      '卷齿撕咬',
+      '破浪之势',
+      '移动累计 40 米能提升水强化。先移动接近目标，再用卷齿撕咬。',
+    ],
+    长号鸥: [
+      '圆舞曲',
+      '龙卷风',
+      '乐团成员',
+      '切换给下一只口哨鸥家族成员才有额外回能，队里没有同族时别算这项。',
+    ],
+    星魔师: ['幻影戏法', '飞星', '魔法大师', '技能后 5 秒内接普攻，避免两招连用错过普攻强化。'],
+    簇晶脊龙: ['地震波', '地刺', '土地亲和', '遁地时放技能有额外 20% 击破，优先在遁地期间用地刺。'],
+    摩托郎: ['泥球漂移', '泥球切割', '过载引擎', '移动中放技能给引擎蓄能，蓄满后再放要强化的那一招。'],
+    幻焰灵: ['诡计火圈', '火焰弹', '灼热火焰', '先放诡计火圈挂 4 层火异常，火焰弹补 3 层。'],
+    小火人: [
+      '情绪激励',
+      '美食投喂',
+      '靠谱火伴',
+      '能量大于 40 时全队火系增益更高。用情绪激励前看能量，避免连续耗空。',
+    ],
+    熔岩暴龙: [
+      '熔岩冲拳',
+      '熔岩岩突',
+      '活性化',
+      '累计消耗 50 点能量后，贴近目标持续施加火异常，持续 10 秒。',
+    ],
+    蓬蓬羊: ['云盾', '羊云爆散', '云雾缭绕', '在后台每 5 秒或通过普攻叠层，攒到 4 层后再放技能。'],
+    电刺螳螂: ['强化电刃', '电刃乱舞', '电力积蓄', '先强化电刃再用电刃乱舞，技能暴击可以回复 4 点能量。'],
+  }
+  function kitFor(p, f, move) {
+    const plan = loadouts[p.name]
+    const [first, second, trait, tip] = plan || []
+    const glowing = p.name === '莹冰龙' && f.form === '虹光'
+    const active = [...new Set([first, move, glowing ? '流光弹' : second, ...f.moves])]
+      .filter((s) => s !== f.ult && f.moves.includes(s))
+      .slice(0, 2)
+    return {
+      active,
+      ult: f.ult,
+      trait,
+      tip: glowing ? '水环境中更省能量。流光弹命中后全队增伤 15%，持续 20 秒，打中再换主力。' : tip,
+    }
+  }
+  function skillAdvice(p, f, move) {
+    const { active, ult, trait, tip } = kitFor(p, f, move)
+    return `<div class="ax-kit"><div><span>${trait ? '推荐技能' : '通用试配'}</span><b>${active.join(' ＋ ')}</b></div>${ult ? `<div><span>终结技</span><b>${ult}</b></div>` : ''}
+    ${trait ? `<p><a href="https://aniimotools.dev/zh-cn/creatures/${p.key}/" target="_blank" rel="noopener">${trait} ↗</a> ${tip}</p>` : ''}</div>`
+  }
+  function otterCheck(otter, other) {
+    if (!otter || !other) return '待选择'
+    return otter !== other ? '异性条件满足' : '同性，未满足'
+  }
+  function otterPanel() {
+    return `<section class="ax-otters"><h3>双獭 · 异性条件核对</h3>
+    <p>先确认个体带有下列特性。星骑士和胖胖獭可以同性，两者都和漂漂獭异性即可同时满足。</p>
+    <div>${['漂漂獭', '星骑士', '胖胖獭'].map((name) => `<label>${name}<select><option value="">未知</option><option value="m">雄 ♂</option><option value="f">雌 ♀</option></select></label>`).join('')}</div>
+    <output aria-live="polite"></output></section>`
+  }
+  let otterChoices = []
+  function bindOtters(panel) {
+    const selects = Array.from(panel.querySelectorAll('select'))
+    selects.forEach((el, i) => (el.value = otterChoices[i] || ''))
+    panel.onchange = () => {
+      otterChoices = selects.map((el) => el.value)
+      const [otter, knight, breaker] = otterChoices
+      panel.querySelector('output').innerHTML =
+        `<span>魅力四射 → 星骑士 · ${otterCheck(otter, knight)}</span><span>出风头 → 胖胖獭 · ${otterCheck(otter, breaker)}</span>`
+    }
+    panel.onchange()
+  }
+
   const seasonTeams = [
     [
       '霜痕护盾队',
@@ -187,6 +444,25 @@ const Atlas = (() => {
       ['10301380', '10301350', '10301411', '10301330'],
     ],
     [
+      '双獭流水队',
+      '水',
+      '异性搭配 · 造水与击破',
+      '漂漂獭要与星骑士异性才能给它加水强化。胖胖獭也要与漂漂獭异性，才能在登场时提高击破效率。',
+      '需要救急就用浪涌回血，之后再造水。缺水滩时，星骑士可把流水猛击换成流水滚动，结束翻滚后再接流水斩。',
+      [
+        ['留声螺', '汐海留声', '蕴灵之羽'],
+        ['漂漂獭', '冲浪', '盈潮海戒'],
+        ['胖胖獭', '水炮轰炸', '巨兽之角'],
+        ['星骑士', '流水斩', '猛兽之牙', '虹光'],
+      ],
+      '留声螺补能后，漂漂獭用冲浪铺水。胖胖獭登场后趁 15 秒加成削条，用水炮轰炸补水。击破后立刻换星骑士，在水滩附近打满流水斩。',
+      [
+        ['漂漂獭 · 魅力四射', 'https://aniimotools.dev/zh-cn/creatures/piopiota/'],
+        ['胖胖獭 · 出风头', 'https://aniimotools.dev/zh-cn/creatures/panpanta/'],
+      ],
+      ['10301380', '10301330'],
+    ],
+    [
       '雷场追击队',
       '电',
       '移动目标 · 持续输出',
@@ -284,7 +560,7 @@ const Atlas = (() => {
     [
       '流水连斩',
       '水',
-      '沐羽鸟回能，漂漂獭接浪涌。胖胖獭打出击破后让星骑士连续进攻。',
+      '沐羽鸟回能，漂漂獭冲浪铺水，急需回血再用浪涌。胖胖獭打出击破后让星骑士连续进攻。',
       '在水域里可把星骑士的猛兽之牙换成海之珍珠，改善追击与回能。',
       [
         ['沐羽鸟', '泡影汇聚', '蕴灵之羽'],
@@ -459,8 +735,8 @@ const Atlas = (() => {
     回能: ['蕴灵之羽', '招福铃铛'],
   }
   const tabs = {
-    dex: ['伊莫图谱', 'paw-print', '搜伊莫、技能或形态'],
-    teams: ['配队攻略', 'users-round', '搜队员、队名或携带物'],
+    dex: ['伊莫图谱', 'paw-print', '搜伊莫、技能、特性或形态'],
+    teams: ['配队攻略', 'users-round', '搜队名、队员、技能、特性或携带物'],
     gear: ['携带物', 'gem', '搜名称、效果或适用伊莫'],
   }
   const image = (o) => `<img loading="lazy" src="assets/atlas/${o.art}" alt="">`
@@ -520,6 +796,9 @@ const Atlas = (() => {
       return { pet: member, f: role === f.role ? f : member.forms[0] }
     })
   }
+  function memberAdvice({ pet, f, move, item }, i) {
+    return `<article><div class="ax-step"><b>${i + 1}</b><div>${petLink(pet, f)}<small>${f.role} · ${f.form}</small></div>${itemLink(item || picks(f)[0])}</div>${skillAdvice(pet, f, move)}</article>`
+  }
   function profile(id) {
     const p = pets.find((p) => p.forms.some((f) => f.id === +id)),
       f = p.forms.find((f) => f.id === +id)
@@ -539,7 +818,7 @@ const Atlas = (() => {
      : `
  <div class="ax-tags">${tags(f)}</div>
  <div class="ax-stats">${f.stats.map((v, i) => `<span>${stats[i]}<b>${v}</b></span>`).join('')}</div>
- <h3>战斗技能</h3><div class="ax-tags">${f.moves.map(tag).join('')}</div>
+ <h3>技能选择</h3>${skillAdvice(p, f)}<h3>战斗技能</h3><div class="ax-tags">${f.moves.map(tag).join('')}</div>
  <h3>携带物建议</h3>${picks(f)
    .map((name) => `<div class="ax-option">${itemLink(name)}<span>${effects[name][1]}</span></div>`)
    .join('')}
@@ -548,11 +827,7 @@ const Atlas = (() => {
      ? ''
      : related.length
        ? `<h3>收录配队 · 查看出场顺序</h3><div class="ax-tags">${related.map(teamLink).join('')}</div>`
-       : `<h3>按定位试配</h3><div class="ax-tags">${fit(p, f)
-           .map((x) => petLink(x.pet, x.f))
-           .join(
-             '',
-           )}</div><p>优先从已收录阵容中挑选同属性队员，再补齐输出、击破、治疗和辅助或回能。未核验技能联动。</p>`
+       : `<details><summary>按定位试配 · 查看四人技能</summary>${fit(p, f).map(memberAdvice).join('')}<p>优先从已收录阵容中挑选同属性队员，再补齐输出、击破、治疗和辅助或回能。未核验技能联动。</p></details>`
  }`
  }
  <h3>家园能力</h3><div class="ax-tags">${skillList(f)}</div>
@@ -641,8 +916,10 @@ const Atlas = (() => {
     const t = teams[index]
     modal(
       tag(t.element) + t.title,
-      `<div class="ax-detail"><div class="ax-tags">${tag(t.kind)} ${t.scene}</div><p>${t.tip}</p><h3>搭配依据</h3><p>${t.note}</p><h3>出场顺序与携带物</h3>${t.steps.map(({ pet, f, move, item }, i) => `<div class="ax-step"><b>${i + 1}</b><div>${petLink(pet, f)}<small>${f.role} · ${move}</small></div>${itemLink(item)}</div>`).join('')}<h3>实战调整</h3><p>${t.swap}</p>${t.old ? '' : `<h3>资料与视频</h3><p class="ax-refs">${t.links.map(([title, url]) => `<a target="_blank" rel="noopener" href="${url}">${title} ↗</a>`).join('')}${t.refs.map((id) => `<a target="_blank" rel="noopener" href="https://aniimo.th.gl/zh-CN/db/skills/skill_${id}">${skillNames[id]} ↗</a>`).join('')}</p><p class="hint">${t.kind === '社区阵容' ? '阵容成员参考社区记录。' : '四人组合依据技能推演。'}技能顺序和配装为本站推演，未在游戏内实测。短视频仅核对公开标题与说明，供延伸参考。</p>`}</div>`,
+      `<div class="ax-detail"><div class="ax-tags">${tag(t.kind)} ${t.scene}</div><p>${t.tip}</p><h3>搭配依据</h3><p>${t.note}</p>${t.steps.some((s) => s.pet.name === '漂漂獭') && t.steps.some((s) => s.pet.name === '胖胖獭') ? otterPanel() : ''}<h3>出场顺序与携带物</h3><p class="hint">按当前形态推荐两招，终结技另列。先核对自己伊莫的特性，再按提示安排出场。</p>${t.steps.map(memberAdvice).join('')}<h3>实战调整</h3><p>${t.swap}</p>${t.old ? '' : `<h3>资料与视频</h3><p class="ax-refs">${t.links.map(([title, url]) => `<a target="_blank" rel="noopener" href="${url}">${title} ↗</a>`).join('')}${t.refs.map((id) => `<a target="_blank" rel="noopener" href="https://aniimo.th.gl/zh-CN/db/skills/skill_${id}">${skillNames[id]} ↗</a>`).join('')}</p><p class="hint">${t.kind === '社区阵容' ? '阵容成员参考社区记录。' : '四人组合依据技能推演。'}技能顺序和配装为本站推演，未在游戏内实测。短视频仅核对公开标题与说明，供延伸参考。</p>`}</div>`,
     )
+    const panel = $('.ax-otters')
+    if (panel) bindOtters(panel)
   }
   let history = [],
     tab = 'dex'
@@ -728,7 +1005,16 @@ const Atlas = (() => {
             (!role || role === f.role) &&
             (!home || f.home[home]) &&
             (!prism || f.form === '虹光') &&
-            includes(p.name, p.key, f.form, f.form + p.name, f.moves, f.role, f.elements),
+            includes(
+              p.name,
+              p.key,
+              f.form,
+              f.form + p.name,
+              f.moves,
+              f.role,
+              f.elements,
+              ...(!f.homeOnly && loadouts[p.name] ? loadouts[p.name].slice(2) : []),
+            ),
         )
         if (!found.length) continue
         for (const f of found) f.homeOnly ? extra++ : n++
@@ -754,7 +1040,10 @@ const Atlas = (() => {
             t.tip,
             t.scene,
             t.kind,
-            ...t.steps.map((s) => s.pet.name + s.f.form + s.move + s.item + s.f.form + s.pet.name),
+            ...t.steps.flatMap(({ pet, f, move, item }) => {
+              const k = kitFor(pet, f, move)
+              return [pet.name, f.form + pet.name, item, ...k.active, k.ult, k.trait, k.tip]
+            }),
           )
         )
           return
@@ -789,5 +1078,5 @@ const Atlas = (() => {
     $('#ax-grid').innerHTML =
       cards.join('') || `<div class="ax-empty">没有匹配的结果。${button('clear', '清除筛选')}</div>`
   }
-  return { render, teams, effects, fit, picks, upgradeInfo, skillNames }
+  return { render, teams, effects, fit, picks, upgradeInfo, skillNames, kitFor, otterCheck }
 })()

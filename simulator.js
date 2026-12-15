@@ -67,10 +67,12 @@ function farmSchedule(plan, draft, plots) {
     const minutes = 60 * draft.staff[i] * Math.max(0, 1 - m.farm.reserve / m.count)
     return [{ i, id, count: draft.staff[i], minutes, skills: GUIDE.pets[id].skills, tasks: [] }]
   })
+  const neededSkills = new Set()
   const jobs = new Map(),
     blocked = new Map()
   for (const { c, rate } of plots) {
     const ops = c.operations.filter((o) => draft.water || o.skill !== '水')
+    for (const op of ops) neededSkills.add(op.skill)
     const missing = ops.filter((o) => !crew.some((w) => w.minutes > 0 && w.skills[o.skill]))
     if (missing.length) {
       blocked.set(c.key, [...new Set(missing.map((o) => o.skill + '系' + o.task))])
@@ -99,7 +101,7 @@ function farmSchedule(plan, draft, plots) {
   edges.forEach(({ w, j }, i) => {
     if (time[i] > 1e-6) w.tasks.push({ skill: j.skill, task: j.task, minutes: time[i] })
   })
-  return { crew, ratio, blocked, jobs: [...jobs.values()] }
+  return { crew, ratio, blocked, neededSkills, jobs: [...jobs.values()] }
 }
 
 function simulate(plan, draft, library) {
@@ -207,7 +209,8 @@ let draft,
   sub = 'plots',
   brush = [0, 0],
   lastDraft
-const simKey = () => 'draft4:' + level + ':' + Number(rainbow) + (choice ? ':' + choice : '')
+const simKey = () =>
+  (preferGrowers ? 'farm5:' : 'draft4:') + level + ':' + Number(rainbow) + (choice ? ':' + choice : '')
 function simView() {
   const data = fresh(p)
   try {
@@ -291,7 +294,7 @@ function farmSuggestions(plan, state) {
     { i: -1 },
     ...slots.flatMap((i) =>
       alternatives(plan.members[i])
-        .filter((id) => id !== state.ids[i])
+        .filter((id) => id !== state.ids[i] && (plan.freed === undefined || !pets[id].prism))
         .map((id) => ({ i, id })),
     ),
   ]
@@ -362,7 +365,16 @@ function farmBoard(farm, live) {
         ? '人手充足'
         : '暂无作物'
   return `<div class="farm-board"><div class="head"><b>${ic('sprout', 17)} 农田与林地 · ${active} 只</b><strong>${status}</strong></div>
- <p>土系开垦，草系播种。成熟后依作物由草系采集或暗系收割，搬运另算。</p>
+ <p>土系开垦，草系播种，水系浇水。成熟后依作物由草系采集或暗系收割，搬运另算。</p>
+ ${p.freed !== undefined ? `<p class="grower-info">专职种植优先用普通形态${p.freed ? '，预设比原排班省 ' + p.freed + ' 个名额' : ''}。兼岗伊莫先完成加工或环境任务。${live ? '两种排班的草稿独立保存。' : ''}</p>` : ''}
+ <div class="field-skills">${Object.entries(farmLabels)
+   .slice(0, 4)
+   .map(([k, label]) => {
+     const count = total(crew.filter((w) => w.minutes > 0 && w.skills[k]).map((w) => w.count))
+     const needed = farm.neededSkills.has(k)
+     return `<span class="${!needed ? 'idle' : count ? '' : 'missing'}">${k} · ${label}<b>${!needed ? '本次无需' : count ? count + ' 只可做' : '缺岗'}</b></span>`
+   })
+   .join('')}</div><p>一只伊莫可以覆盖多项，人数不相加。</p>
  ${[...farm.blocked].map(([key, missing]) => `<p class="farm-warn">${items[GUIDE.crops[key].id]} 缺${missing.join('、')}，暂时停产。</p>`).join('')}
  ${crew
    .map((w) => {
@@ -376,7 +388,7 @@ function farmBoard(farm, live) {
  ${live && level >= 8 ? `<div class="farm-actions">${simButton('farmSuggest', '试算少派 1 只', '', 'primary')}${farmUndo?.key === simKey() ? simButton('farmUndo', '撤销兼岗调整', '', 'reset') : ''}</div>` : ''}
  <details><summary>兼岗怎么选</summary>
  <p>基础蟹葱葱（土 3、草 2）适合开垦较多的地块。山地埋埋（土 2、草 3）偏播种和采集，基础埋埋不能开垦。莲冠龙（草 3、水 2）可以兼顾浇水。</p>
- <p>三者都能搬运，但都没有暗系收割能力。种高粱、小麦时可考虑森林淬刃螳螂（草 2、暗 3）或夜晚漂漂獭（水 3、暗 2）。</p></details></div>`
+ <p>三者都能搬运，但都没有暗系收割能力。海滨水露露和海滨水涟涟均可兼顾浇水和收割。种高粱、小麦时可考虑森林淬刃螳螂（草 2、暗 3）或夜晚漂漂獭（水 3、暗 2）。</p></details></div>`
 }
 
 function rows(r) {
@@ -465,7 +477,7 @@ function paintSim() {
   ]
   $('#projection').innerHTML = `<div class="earn">
   <div class="head"><h2>${ic('coins', 21)}模拟净收入</h2><div class="period">${[1, 8, 24].map((t) => simButton('time', t + 'h', 'data-index="' + t + '"', h === t ? 'on' : '')).join('')}</div></div>
-  <div class="money">${num(r.net * h)} <small>家园币</small></div>
+  <div class="money">${img(1010, 'home-coin')}${num(r.net * h)} <small>家园币</small></div>
   <div class="balance"><span>对比推荐<b>${diff > 0 ? '+' : ''}${num(diff)}</b></span><span>种子支出<b>${short(r.seed * h)}</b></span></div>
   ${level >= 8 ? `<div class="starline">${img(1011)}住宅 ${r.grid.residents} 只 · ${h} 小时约 ${num((stars.daily * h) / 24, 1)} 星</div>` : ''}
   ${simButton('results', '查看产量和销售明细 ' + ic('chevron-right', 16), '', 'ledger')}</div>
@@ -549,7 +561,7 @@ function simAction(action, b) {
         list
           .map(
             (o) =>
-              `<div class="sale">${img(o.id)}${items[o.id]} × ${num(o[key] * draft.duration, 1)}<b>${key === 'n' ? '+' + num(o.coin * draft.duration) : ''}</b></div>`,
+              `<div class="sale">${img(o.id)}${items[o.id]} × ${num(o[key] * draft.duration, 1)}<b>${key === 'n' ? img(1010, 'home-coin') + '+' + num(o.coin * draft.duration) : ''}</b></div>`,
           )
           .join('')
       return modal(
@@ -587,6 +599,7 @@ function eligible(m, id) {
   const pet = pets[id]
   return (
     pet &&
+    (!pet.grower || (m.farm && m.farm.reserve === 0)) &&
     m.requirements.every(([job, min, family]) => (!family || family === pet.family) && pet.skills[job] >= min)
   )
 }
@@ -607,6 +620,7 @@ function alternatives(m) {
     .sort(
       (a, b) =>
         Number(b === m.id) - Number(a === m.id) ||
+        (m.farm && !m.farm.reserve ? Number(pets[a].prism) - Number(pets[b].prism) : 0) ||
         score(b) - score(a) ||
         Number(pets[b].prism) - Number(pets[a].prism),
     )

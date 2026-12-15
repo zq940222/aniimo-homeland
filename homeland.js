@@ -59,12 +59,57 @@ function trait(i, id = p.members[i].id, verbose = false, state = null) {
   return `<span class="trait">推荐性格 ${letters || '受限'}${detail}</span>`
 }
 
+// Keep machine and environmental workers in their existing groups. Only
+// dedicated field slots can be replaced; shared jobs keep their time budget.
+function ordinaryFields(base) {
+  if (!base.fields) return base
+  const { remove, shared, growers } = base.fields
+  const index = new Map(),
+    members = []
+  base.members.forEach((m, i) => {
+    if (remove.includes(i)) return
+    index.set(i, members.length)
+    if (!m.farm || shared.includes(i)) members.push(m)
+    else {
+      const requirements = m.requirements.filter(
+        ([skill, min]) =>
+          min !== 1 ||
+          !m.farm.jobs.includes(skill) ||
+          base.lines.some((l) => !l.crop && l.skill === skill && l.staff.includes(i)),
+      )
+      members.push({ ...m, farm: undefined, requirements, jobs: [...new Set(requirements.map((r) => r[0]))] })
+    }
+  })
+  for (const [id, count, jobs] of growers)
+    members.push({
+      id,
+      count,
+      jobs,
+      requirements: jobs.map((s) => [s, 1, 0]),
+      farm: { jobs, reserve: 0 },
+    })
+  const remap = (row) => ({ ...row, staff: row.staff.map((i) => index.get(i)) })
+  const lines = base.lines.map((l) =>
+    l.crop
+      ? {
+          ...l,
+          staff: members.flatMap((m, i) =>
+            m.farm?.jobs.some((skill) => l.skill.includes(skill)) ? [i] : [],
+          ),
+        }
+      : remap(l),
+  )
+  const freed = total(remove.map((i) => base.members[i].count)) - total(growers.map((g) => g[1]))
+  return { ...base, members, lines, devices: base.devices.map(remap), freed }
+}
+
 let choice = 0,
   variants = []
 const preferenceKey = () => 'goal:' + level + ':' + Number(rainbow)
 function selectPlan() {
   const rv = Math.min(22, level)
   variants = level < 2 ? [] : [plans[rv][+rainbow], ...(GUIDE.options[rv]?.[+rainbow] || [])]
+  if (preferGrowers) variants = variants.map(ordinaryFields)
   const saved = storage.get(preferenceKey())
   const old = storage.get('draft4:' + level + ':' + Number(rainbow))
   const defaultIndex = old ? 0 : Math.floor((variants.length - 1) / 2)
@@ -114,7 +159,7 @@ function distribution() {
              : '住宅 ' + v.residents + ' 只'
      return btn(
        'goal-' + i,
-       `<strong>${label}</strong><span>${short(plan.net * 24)} 币</span><span>${img(1011)}${num(s.daily, 1)} 星</span><small>生产 ${v.working} · 住宅 ${v.residents}</small>`,
+       `<strong>${label}</strong><span>${img(1010)}${short(plan.net * 24)} 币</span><span>${img(1011)}${num(s.daily, 1)} 星</span><small>生产 ${v.working} · 住宅 ${v.residents}</small>`,
        choice === i ? 'picked' : '',
        'aria-pressed="' + (choice === i) + '"',
      )

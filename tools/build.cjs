@@ -49,10 +49,17 @@ function generate(rv, prism, suffix = '') {
     : []
   const members = []
   const cropJobs = new Set(p.lines.flatMap((l) => Object.keys(l.cropJobs || {})))
+  // At low RV levels wells/mines can share the same job key as crop work.
+  const machineShare = new Map()
+  for (const key of cropJobs) {
+    const plots = p.lines.reduce((sum, l) => sum + (l.cropJobs?.[key] || 0), 0)
+    const machines = p.lines.reduce((sum, l) => sum + (!l.cropJobs && l.worker === key ? l.aniimo : 0), 0)
+    machineShare.set(key, machines / (machines + plots))
+  }
   for (const { aniimo: a, count, jobs } of roster.members) {
     const jobIds = jobs.map((j) => j.job)
     const farmJobs = jobs.filter((j) => cropJobs.has(j.job))
-    const reserved = jobs.filter((j) => !cropJobs.has(j.job)).reduce((sum, j) => sum + (j.time ?? j.load), 0)
+    const reserved = jobs.reduce((sum, j) => sum + (j.time ?? j.load) * (machineShare.get(j.job) ?? 1), 0)
     const old = members.find((m) => m.id === a.id && m.jobIds.join() == jobIds.join())
     if (old) {
       old.count += count
@@ -231,6 +238,8 @@ for (let rv = 8; rv <= 22; rv++) {
       .filter((a, i, all) => i === 0 || seats(a) !== seats(all[i - 1]))
   })
 }
+items[1010] = '家园币'
+assets[1010] = 'item'
 items[1011] = '祈愿星'
 assets[1011] = 'item'
 for (const [id, title] of [
@@ -266,7 +275,7 @@ for (const [id, kind] of Object.entries(assets)) {
   icons[id] = id + path.extname(file)
   fs.copyFileSync(path.join(src, file), 'assets/icons/' + icons[id])
 }
-fs.writeFileSync(
-  'guide-data.js',
-  'const GUIDE = ' + JSON.stringify({ plans, options, upgrades, items, pets, icons, crops }) + ';\n',
-)
+const guide = { plans, options, upgrades, items, pets, icons, crops }
+require('./field-plans.cjs')(guide, path.join(src, root)).then(() => {
+  fs.writeFileSync('guide-data.js', 'const GUIDE = ' + JSON.stringify(guide) + ';\n')
+})

@@ -46,7 +46,7 @@ for card in re.findall('<a class="entity-card".*?</a>', (src / 'dex.html').read_
         id=pid, form=field(card,'p class="small muted"').replace("形态",""),
         elements=''.join(labels[s] for s in d['elements'].split()), role=roles[d['role']],
         stats=[int(d[k]) for k in ('hp','atk','break','pdef','mdef','regen')],
-        moves=re.findall('title="([^"]+)"',card), home=home))
+        home=home))
 for card in re.findall('<a class="item-card".*?</a>', (src / 'held-items.html').read_text(), re.S):
     key = re.search('href="/zh/held-items/([^/]+)',card)[1]
     page = (src / 'held' / (key + '.html')).read_text().split('<main')[-1].split('</main>')[0]
@@ -75,6 +75,7 @@ for card in re.findall('<a class="item-card".*?</a>', (src / 'held-items.html').
 season = src / 's2'
 roster = json.loads((season / 'calc.json').read_text())['roster']
 kits = {k: v for path in season.glob('s?.json') for k, v in json.loads(path.read_text()).items()}
+builds = {k: v for path in season.glob('build-kit?.json') for k, v in json.loads(path.read_text()).items()}
 by_id = {int(row['pet_id']): row for row in rows}
 known = {f['id']: f for p in pets.values() for f in p['forms']}
 
@@ -118,20 +119,27 @@ for entry in roster:
         if pid in known:
             f = known[pid]
             assert f['stats'] == stats
-            for move in kit['kit']:
-                if move['kind'] == 'ultimate' and move['element'] in elements:
-                    label = move['name']['zh-cn']
-                    if label not in f['moves']:
-                        f['moves'].append(label)
             continue
         home = {v:int(row[k]) for k,v in labels.items() if int(row[k])}
         form = variant.get('name', '虹光' if row['form']=='Prismana Form' else '基础').replace('形态','')
-        moves = list(dict.fromkeys(s['name']['zh-cn'] for s in kit['kit']
-                                  if s['kind'] != 'basic' and s['element'] in elements))
         role = roles[entry['role']] if entry['role'] else pet['forms'][0]['role']
         pet['forms'].append(dict(id=pid, form=form, elements=''.join(labels[e] for e in elements),
-                                 stats=stats, role=role, moves=moves, home=home, season=2))
+                                 stats=stats, role=role, home=home, season=2))
 
+
+# Restrict exclusive skills by form, not element. Keep the ultimate separate
+# from the two active choices, even when it shares an element with them.
+for slug, pet in pets.items():
+    build = builds[slug]
+    labels_by_name = {s['name']['en']: s['name']['zh-cn'] for s in kits[slug]['kit'] if s['kind'] != 'basic'}
+    for f in pet['forms']:
+        form = by_id[f['id']]['form']
+        available = [s for s in build['skills'] if not s['basic'] and s['form'] in (None, form)]
+        active = [labels_by_name[s['name']] for s in available if not s['ultimate']]
+        ultimate = [labels_by_name[s['name']] for s in available if s['ultimate']]
+        defaults = [labels_by_name.get(build['game'].get(k)) for k in ('q', 'e')]
+        f['moves'] = list(dict.fromkeys([s for s in defaults if s in active] + active + ultimate))
+        f['ult'] = ultimate[0] if ultimate else None
 
 payload = dict(pets=list(pets.values()), gear=gear, enhancement=enhancement)
 Path('atlas-data.js').write_text('const ATLAS = '+json.dumps(payload,ensure_ascii=False,separators=(',',':'))+'\n')

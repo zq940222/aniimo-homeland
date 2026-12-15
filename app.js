@@ -31,6 +31,7 @@ const storage = {
   },
 }
 let level = Math.max(1, Math.min(25, parseInt(storage.get('level')) || 21))
+let preferGrowers = storage.get('ordinaryFields') !== '0'
 let rainbow = storage.get('mode') !== '0',
   hours = 24,
   filter = '全部',
@@ -53,9 +54,9 @@ function controls() {
     level === 1 || view === 'upgrade'
       ? ''
       : `<div class="switch">
-  ${btn('rainbow', diamond + '虹光优先', rainbow ? 'on' : '', 'aria-pressed="' + rainbow + '"')}
+  ${btn('rainbow', diamond + (preferGrowers ? '加工虹光优先' : '虹光优先'), rainbow ? 'on' : '', 'aria-pressed="' + rainbow + '"')}
   ${btn('normal', ic('paw-print', 16) + '普通伊莫', !rainbow ? 'on' : '', 'aria-pressed="' + !rainbow + '"')}</div>`
-  }`
+  }${level > 1 && view !== 'upgrade' ? btn('fieldmode', ic(preferGrowers ? 'circle-check' : 'sprout', 16) + '种植优先普通', 'field-mode', 'aria-pressed="' + preferGrowers + '"') : ''}`
 }
 function heading(icon, title, right = '') {
   return `<div class="head"><h2>${ic(icon, 22)}${title}</h2>${right}</div>`
@@ -76,6 +77,22 @@ function crops() {
       ),
     )
     .join('')}</div>
+  ${
+    p.freed !== undefined
+      ? `<a class="field-summary" href="#team">${ic('sprout', 16)} ${
+          p.members
+            .filter((m) => m.farm && !m.farm.reserve)
+            .map(
+              (m) =>
+                (pets[m.id].form === '基础' ? '' : pets[m.id].form + ' · ') +
+                pets[m.id].name +
+                ' × ' +
+                m.count,
+            )
+            .join('、') || '由其他岗位兼顾'
+        } · 查看分工 ${ic('chevron-right', 14)}</a>`
+      : ''
+  }
   <div class="devices">${ic('droplet', 16)} 全部浇水 ${p.devices.map((d) => `<i></i>${ic(d.zone === '供电' ? 'zap' : d.zone === '光照' ? 'sun' : d.zone.includes('−') ? 'snowflake' : 'flame', 16)} ${d.name} × ${d.count}`).join('')}</div>
   </section>`
 }
@@ -86,7 +103,7 @@ function climate(zone) {
 function earning() {
   return `<section class="earn">
     <div class="head"><h2>${ic('coins', 22)}预计收益</h2><div class="period">${[1, 24].map((t) => btn('hours-' + t, t === 1 ? '每小时' : '每天', t === hours ? 'on' : '')).join('')}</div></div>
-    <div class="money">${num(p.net * hours)} <small>家园币</small></div>
+    <div class="money">${img(1010, 'home-coin')}${num(p.net * hours)} <small>家园币</small></div>
     <div class="balance"><span>销售额 <b>${short((p.net + p.seed) * hours)}</b></span><span>种子支出 <b>−${short(p.seed * hours)}</b></span></div>
     ${btn('income', '已预留口粮 · 查看收支明细' + ic('chevron-right', 15), 'ledger')}
   </section>`
@@ -225,7 +242,7 @@ function upgrade() {
     <div class="materials">${[[0, u.coin], ...u.mats]
       .map(([id, n]) => {
         const key = target + '-' + id
-        return `<article class="stock"><div class="material">${id ? img(id) : ic('coins', 36)}<strong>${id ? items[id] : '家园币'}</strong></div>
+        return `<article class="stock"><div class="material">${img(id || 1010)}<strong>${id ? items[id] : '家园币'}</strong></div>
       ${['需要', '已有']
         .map((label, index) => {
           const k = key + '-' + index
@@ -261,7 +278,7 @@ function detail(i) {
   ${l.familyName ? '<p class="hint">' + playRule(l) + '</p>' : ''}
   <h3>单次配方</h3><div class="recipe">${l.ingredients.map(([id, n]) => `<span>${icons[id] ? img(id) : ''}${items[id]} × ${n}</span>`).join(' + ') || '直接采集'} ${ic('arrow-right', 15)} <span>${img(l.id)} ${items[l.id]} × ${l.output}</span></div>
   <h3>${hours === 1 ? '每小时' : '每日'}产出去向</h3>
-  <p>产出 ${num(l.rate * hours, 1)} · 可售 ${num(l.sell * hours, 1)} · 预留口粮 ${num(l.food * hours, 1)}<br>预计销售额 ${num(l.sale * hours)} 家园币</p>
+  <p>产出 ${num(l.rate * hours, 1)} · 可售 ${num(l.sell * hours, 1)} · 预留口粮 ${num(l.food * hours, 1)}<br>预计销售额 ${img(1010, 'home-coin')}${num(l.sale * hours)} 家园币</p>
   ${links.length ? '<h3>继续加工</h3>' + links.map((x) => btn('line-' + p.lines.indexOf(x), img(x.id) + name(x) + ic('chevron-right', 15), 'linked')).join('') : ''}
   ${l.staff.length ? '<h3>可参与的岗位</h3>' + l.staff.map((j) => member(j)).join('') : '<p>由发电机供电，设备无需单独安排伊莫。</p>'}`,
   )
@@ -300,11 +317,11 @@ function income() {
       .sort((a, b) => b.sale - a.sale)
       .map(
         (l) =>
-          `<div class="sale">${img(l.id)} ${items[l.id]} × ${num(l.sell * hours, 1)}<b>+${num(l.sale * hours)}</b></div>`,
+          `<div class="sale">${img(l.id)} ${items[l.id]} × ${num(l.sell * hours, 1)}<b>${img(1010, 'home-coin')}+${num(l.sale * hours)}</b></div>`,
       )
       .join('')}
-    <div class="sale">购买种子<b>−${num(p.seed * hours)}</b></div>
-    <div class="sale">预计净收入<b>${num(p.net * hours)} 家园币</b></div>
+    <div class="sale">购买种子<b>${img(1010, 'home-coin')}−${num(p.seed * hours)}</b></div>
+    <div class="sale">预计净收入<b>${img(1010, 'home-coin')}${num(p.net * hours)} 家园币</b></div>
     <p class="hint">口粮预留量（约）　${
       p.lines
         .filter((l) => l.food)
@@ -390,6 +407,10 @@ document.addEventListener('click', (e) => {
       break
     case 'more':
       level++
+      break
+    case 'fieldmode':
+      preferGrowers = !preferGrowers
+      storage.set('ordinaryFields', Number(preferGrowers))
       break
     case 'rainbow':
     case 'normal':
