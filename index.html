@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>伊莫家园攻略 · 生产规划</title>
+    <link rel="icon" href="assets/logo.svg" />
+    <link rel="stylesheet" href="style.css" />
+    <script defer src="symbols.js"></script>
+    <script defer src="guide-data.js"></script>
+    <script defer src="homeland.js"></script>
+    <script defer src="simulator.js"></script>
+    <script defer src="app.js"></script>
+  </head>
+  <body>
+    <header>
+      <div class="wrap top">
+        <a class="brand" href="#plan"><img src="assets/logo.svg" alt="" />伊莫家园攻略</a>
+        <nav aria-label="攻略栏目"></nav>
+        <button id="help" data-action="help">数据说明</button>
+      </div>
+    </header>
+    <main class="wrap">
+      <section class="hero">
+        <div class="season"><span></span>S2 &nbsp; 鸣海拾音</div>
+        <h1></h1>
+        <div class="controls"></div>
+      </section>
+      <div id="allocation"></div>
+      <div id="content"></div>
+      <footer>伊莫家园攻略 · 非官方玩家工具 <button data-action="help">数据来源与计算说明</button></footer>
+    </main>
+    <dialog aria-labelledby="dialogtitle"><div id="details"></div></dialog>
+  </body>
+</html>

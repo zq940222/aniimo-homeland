@@ -1,0 +1,117 @@
+const fs = require('node:fs'),
+  vm = require('node:vm'),
+  assert = require('node:assert/strict')
+const read = (file) => fs.readFileSync(file, 'utf8')
+const sandbox = vm.createContext({ document: { addEventListener() {} }, console })
+vm.runInContext(
+  read('guide-data.js') +
+    '\nconst {pets}=GUIDE;const total=a=>a.reduce((x,y)=>x+y,0);\n' +
+    read('homeland.js') +
+    '\n' +
+    read('simulator.js'),
+  sandbox,
+)
+const { GUIDE, fresh, simulate, alternatives, allocation, starYield, preference } = vm.runInContext(
+  '({GUIDE,fresh,simulate,alternatives,allocation,starYield,preference})',
+  sandbox,
+)
+for (const path of Object.values(GUIDE.icons)) assert(fs.statSync('assets/icons/' + path).size > 500)
+let checked = 0
+for (let rv = 2; rv <= 22; rv++)
+  for (const [mode, base] of GUIDE.plans[rv].entries())
+    for (const plan of [base, ...(GUIDE.options[rv]?.[mode] || [])]) {
+      checked++
+      const state = fresh(plan),
+        run = () => simulate(plan, state, GUIDE.crops)
+      const initial = run()
+      assert(Math.abs(initial.net - plan.net) < 0.001, 'Income mismatch at ' + rv)
+      assert.equal(initial.grid.ratio, 1)
+      assert.equal(initial.grid.generators, plan.devices.find((d) => d.zone === '供电')?.count || 0)
+      assert.equal(initial.grid.working + initial.grid.residents, plan.cap)
+      for (const mode of ['match', 'none']) {
+        state.personality = mode
+        assert(Number.isFinite(run().net))
+      }
+      state.personality = 'base'
+      assert(!initial.shortfalls.length && !initial.warnings.length)
+      assert(state.staff.reduce((a, b) => a + b) + plan.haul <= plan.cap)
+      for (const line of plan.lines) {
+        assert(GUIDE.icons[line.id])
+        assert(line.qty > 0 && Number.isInteger(line.qty))
+        assert(line.staff.length || line.skill === '电力')
+        if (line.shares) assert(Math.abs(line.shares.reduce((a, b) => a + b) - 1) < 0.00001)
+        if (line.watts) assert(!line.staff.length && !line.mbti)
+        assert(line.sell <= line.rate + 0.0001)
+        if (line.crop) assert(GUIDE.crops[line.key].min <= rv)
+      }
+      for (const [idx, m] of plan.members.entries()) {
+        assert(GUIDE.icons[m.id])
+        assert(mode || !GUIDE.pets[m.id].prism)
+        assert(alternatives(m).includes(m.id))
+        for (const id of alternatives(m)) {
+          state.ids[idx] = id
+          assert(Number.isFinite(run().net))
+        }
+        state.ids[idx] = m.id
+      }
+      for (const f of Object.keys(plan.capacity))
+        assert(plan.lines.filter((l) => l.facility === f).reduce((s, l) => s + l.qty, 0) <= plan.capacity[f])
+      state.water = false
+      assert(Number.isFinite(run().net))
+      state.plots.forEach((plot) => plot.fill(0))
+      assert.equal(run().seed, 0)
+    }
+const p = GUIDE.plans[21][1],
+  d = fresh(p)
+const work = () => simulate(p, d, GUIDE.crops)
+d.plots[0].fill(0)
+assert(work().shortfalls.some((x) => x.id === 4001013))
+assert.equal(work().outputs.find((x) => x.id === 4010203).rate, 0)
+d.plots[0].fill(4020081)
+const i = p.lines.find((l) => l.id === 4001076).staff[0]
+d.ids[i] = 1016200
+assert(alternatives(p.members[i]).includes(d.ids[i]))
+assert(work().net < p.net)
+console.log(checked, 'plans validated · income, staffing, facilities, crops, substitutions and material flow')
+
+const balanced = GUIDE.options[21][1][1],
+  state = fresh(balanced)
+const calc = () => simulate(balanced, state, GUIDE.crops)
+const grid = calc().grid
+assert.equal(allocation(p).residents, 6)
+assert.equal(grid.working, 29)
+assert.equal(grid.generators, 2)
+assert.equal(grid.residents, 17)
+assert.equal(grid.load, 2400)
+assert.equal(grid.supply, 3000)
+assert.equal(grid.efficiency, 1.2)
+const gen = balanced.devices.find((d) => d.zone === '供电').staff[0]
+state.staff[gen]--
+assert.equal(calc().grid.residents, 18)
+assert.equal(calc().grid.efficiency, 0.625)
+assert(calc().net < balanced.net)
+state.staff[gen]++
+const defaults = { both: 0, single: 0, base: 120 }
+assert.equal(starYield(17, defaults, 21).daily, 2040)
+assert.equal(starYield(17, defaults, 21).jar, 7830)
+assert.equal(starYield(17, { ...defaults, both: 2, single: 3 }, 21).daily, 2520)
+assert.equal(starYield(17, { ...defaults, both: 20, single: 30 }, 21).daily, 4590)
+assert.equal(starYield(17, { ...defaults, jar: 2040 }, 21).fill, 24)
+const bee = balanced.members.findIndex((m) => GUIDE.pets[m.id].name === '蜜冠蜂')
+const prefs = () => preference(balanced, bee, state.ids[bee], state)
+assert.equal(prefs().letters, 'FJ')
+assert.equal(prefs().skipped.join(''), 'T')
+state.personality = 'none'
+const none = calc()
+state.personality = 'match'
+const fit = calc()
+assert(fit.net > none.net && fit.net < balanced.net)
+const rate = (r, facility) =>
+  r.outputs.find(
+    (o) => balanced.lines[o.i]?.facility === facility && balanced.lines[o.i]?.staff.includes(bee),
+  ).rate
+state.types[bee] = 'INTJ'
+assert(rate(calc(), '旋转木马磨坊') > rate(fit, '旋转木马磨坊'))
+state.qty = balanced.lines.map((l) => (l.facility === '摩天轮纺车' ? 0 : l.qty))
+assert.equal(prefs().letters, 'TJ')
+console.log('Power, residential slots, star yields and personality conflicts validated')
