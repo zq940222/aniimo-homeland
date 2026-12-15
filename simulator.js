@@ -130,6 +130,7 @@ function simView() {
   }
   if (!draft.plots || draft.qty?.length !== data.qty.length || draft.staff?.length !== data.staff.length)
     draft = data
+  repairRoster(p, draft)
   if (lastDraft !== simKey()) {
     lastDraft = simKey()
     brush = fields.map((f, j) => draft.plots[j].find(Boolean) || data.plots[j].find(Boolean) || 0)
@@ -201,7 +202,7 @@ function rows(r) {
         .map((l, i) => {
           if (l.crop) return ''
           const rate = r.outputs.find((o) => o.i === i).rate
-          return `<div class="editrow">${img(l.id)}<div><b>${name(l)}</b><small>${l.facility} · ${l.watts ? '电力 ' + l.watts * draft.qty[i] + ' W' : l.skill + (l.mbti ? ' · 性格 ' + l.mbti : '')} · 约 ${num(rate, 1)}/小时</small></div>
+          return `<div class="editrow">${img(l.id)}<div><b>${name(l)}</b><small>${l.facility} · ${l.watts ? '电力 ' + l.watts * draft.qty[i] + ' W' : l.skill + (l.mbti ? ' · 性格 ' + l.mbti : '')} · 约 ${num(rate, 1)}/小时</small>${l.familyName ? '<small>' + playRule(l) + '</small>' : ''}</div>
       ${stepper('qty', i, draft.qty[i], maxLine(i), name(l))}</div>`
         })
         .join('')
@@ -371,15 +372,27 @@ document.addEventListener('change', (e) => {
     paintSim()
   }
 })
+function eligible(m, id) {
+  const pet = pets[id]
+  return (
+    pet &&
+    m.requirements.every(([job, min, family]) => (!family || family === pet.family) && pet.skills[job] >= min)
+  )
+}
+// Earlier saves allowed any Leisure worker on the quick pearl recipe.
+function repairRoster(plan, state) {
+  state.ids = plan.members.map((m, i) => {
+    const id = state.ids?.[i]
+    if (eligible(m, id)) return id
+    if (state.types) delete state.types[i]
+    return m.id
+  })
+}
 function alternatives(m) {
   const score = (id) => total(m.jobs.map((j) => pets[id].skills[j]))
   return Object.keys(pets)
     .map(Number)
-    .filter((id) =>
-      m.requirements.every(
-        ([job, min, family]) => (!family || family === pets[id].family) && pets[id].skills[job] >= min,
-      ),
-    )
+    .filter((id) => eligible(m, id))
     .sort(
       (a, b) =>
         Number(b === m.id) - Number(a === m.id) ||

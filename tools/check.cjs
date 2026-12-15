@@ -11,10 +11,11 @@ vm.runInContext(
     read('simulator.js'),
   sandbox,
 )
-const { GUIDE, fresh, simulate, alternatives, allocation, starYield, preference } = vm.runInContext(
-  '({GUIDE,fresh,simulate,alternatives,allocation,starYield,preference})',
-  sandbox,
-)
+const { GUIDE, fresh, repairRoster, simulate, alternatives, allocation, starYield, preference } =
+  vm.runInContext(
+    '({GUIDE,fresh,repairRoster,simulate,alternatives,allocation,starYield,preference})',
+    sandbox,
+  )
 for (const path of Object.values(GUIDE.icons)) assert(fs.statSync('assets/icons/' + path).size > 500)
 let checked = 0
 for (let rv = 2; rv <= 22; rv++)
@@ -42,6 +43,25 @@ for (let rv = 2; rv <= 22; rv++)
         if (line.shares) assert(Math.abs(line.shares.reduce((a, b) => a + b) - 1) < 0.00001)
         if (line.watts) assert(!line.staff.length && !line.mbti)
         assert(line.sell <= line.rate + 0.0001)
+        if (line.skill === '玩耍') {
+          const family = { 4001049: 1019, 4001079: 1059, 4001069: 1017, 4001042: 1023 }[line.id]
+          for (const i of line.staff) {
+            const member = plan.members[i]
+            const required = member.requirements.find(([job]) => job === '玩耍')[2]
+            assert(required, 'Unrestricted play recipe ' + line.key)
+            if (family) assert.equal(required, family)
+            for (const id of alternatives(member)) assert.equal(GUIDE.pets[id].family, required)
+          }
+          if (line.id === 4001042) {
+            assert.equal(line.zone, '光照')
+            assert.equal(line.mbti, 'N')
+            const lamp = plan.devices.find((d) => d.zone === '光照')
+            const dark = fresh(plan)
+            for (const i of lamp.staff) dark.staff[i] = 0
+            assert.equal(simulate(plan, dark, GUIDE.crops).outputs.find((o) => o.id === line.id).rate, 0)
+          }
+          if (line.id === 4001049) assert.equal(line.mbti, 'J')
+        }
         if (line.crop) assert(GUIDE.crops[line.key].min <= rv)
       }
       for (const [idx, m] of plan.members.entries()) {
@@ -76,6 +96,26 @@ console.log(checked, 'plans validated · income, staffing, facilities, crops, su
 
 const balanced = GUIDE.options[21][1][1],
   state = fresh(balanced)
+const pearl = balanced.lines.find((l) => l.key === 4020084)
+const scales = balanced.lines.find((l) => l.key === 4020065)
+const castle = pearl.staff[0],
+  windmill = scales.staff[0]
+assert.equal(balanced.members[castle].id, 1019402)
+assert.equal(balanced.members[windmill].id, 1023300)
+assert.equal(pearl.familyName, '贝壳星')
+assert.equal(scales.familyName, '荧粉蝶')
+const legacy = fresh(balanced)
+legacy.ids[castle] = 1059403
+legacy.types[castle] = 'INTJ'
+legacy.types[windmill] = 'ENFP'
+legacy.duration = 8
+legacy.plots[0][0] = 0
+repairRoster(balanced, legacy)
+assert.equal(legacy.ids[castle], 1019402)
+assert.equal(legacy.types[castle], undefined)
+assert.equal(legacy.types[windmill], 'ENFP')
+assert.equal(legacy.duration, 8)
+assert.equal(legacy.plots[0][0], 0)
 const calc = () => simulate(balanced, state, GUIDE.crops)
 const grid = calc().grid
 assert.equal(allocation(p).residents, 6)

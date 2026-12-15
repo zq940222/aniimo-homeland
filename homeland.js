@@ -168,7 +168,7 @@ function dispatch() {
         const qty = current ? current.qty[i] : l.qty
         if (l.crop || !qty || Boolean(l.watts) !== power) return ''
         const crew = l.staff.filter((j) => !current || current.staff[j]).map(memberName)
-        return `<div class="route">${img(l.id)}<div><b>${name(l)}</b><small>${l.facility} × ${qty}</small></div><div>${power ? num(l.watts * qty) + ' W' : crew.join('、') || '缺人'}${l.mbti ? '<small>性格 ' + l.mbti + '</small>' : ''}</div></div>`
+        return `<div class="route">${img(l.id)}<div><b>${name(l)}</b><small>${l.facility} × ${qty}</small>${l.familyName ? '<small>' + playRule(l) + '</small>' : ''}</div><div>${power ? num(l.watts * qty) + ' W' : crew.join('、') || '缺人'}${l.mbti ? '<small>性格 ' + l.mbti + '</small>' : ''}</div></div>`
       })
       .join('')
   modal(

@@ -117,6 +117,17 @@ function generate(rv, prism, suffix = '') {
     const zone = l.zone ? zones[l.zone.match(/\((.*?)\)/)[1]] : ''
     const jobs = l.cropJobs ? Object.keys(l.cropJobs) : l.kind === 'electric' ? [] : [l.worker]
     const crew = [...new Set(jobs.flatMap(staff))]
+    if (
+      recipe.fam &&
+      (!crew.length ||
+        crew.some(
+          (i) =>
+            pets[members[i].id].family !== recipe.fam ||
+            !members[i].requirements.some(([, , family]) => family === recipe.fam),
+        ))
+    ) {
+      throw Error(file + ' has stale family assignments for recipe ' + l.recipeId + '. Re-run solve.cjs.')
+    }
     const loads = crew.map((i) => members[i].loads[l.worker])
     const hours = loads.reduce((x, y) => x + y, 0)
     const speed = l.speed?.parts?.[0]
@@ -126,6 +137,7 @@ function generate(rv, prism, suffix = '') {
       effort: round(l.aniimo || 0),
       rates,
       key: l.recipeId,
+      familyName: recipe.fam ? zh(D.families[recipe.fam]) : undefined,
       id: item(id),
       facility: zh(l.facility),
       level: recipe.fac.find(([n]) => n === l.facility)[1],

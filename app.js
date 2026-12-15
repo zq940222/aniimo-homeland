@@ -89,13 +89,24 @@ function earning() {
     ${btn('income', '已预留口粮 · 查看收支明细' + ic('chevron-right', 15), 'ledger')}
   </section>`
 }
+function playRule(l) {
+  const condition =
+    l.id === 4001049
+      ? ' · 推荐温暖 +1，常温约八成效率'
+      : l.id === 4001042
+        ? ' · 需要日光灯覆盖，无光停产'
+        : ''
+  return '仅限' + l.familyName + '家族' + condition
+}
 function work(i) {
   let list = p.lines.filter((l) => l.staff.includes(i))
   let fields = list.some((l) => l.crop) ? ['种植区'] : []
   const sites = [
     ...new Set([
       ...fields,
-      ...list.filter((l) => !l.crop).map((l) => l.facility),
+      ...list
+        .filter((l) => !l.crop)
+        .map((l) => (l.familyName ? l.facility + '（' + items[l.id] + '）' : l.facility)),
       ...p.devices.filter((d) => d.staff.includes(i)).map((d) => d.name),
     ]),
   ]
@@ -229,6 +240,7 @@ function detail(i) {
     img(l.id) + name(l),
     `<div class="desc">${l.facility} Lv.${l.level} 以上 × ${l.qty} ${l.mod ? ' · ' + l.mod : ''}
   <br>${l.zone || l.crop ? climate(l.zone) : ''} ${l.crop ? '浇水开启' : l.skill === '电力' ? '启用电力模式 · ' + l.watts + ' W / 台' : '能力 · ' + l.skill + ' · 性格 ' + (l.mbti || '不限')}</div>
+  ${l.familyName ? '<p class="hint">' + playRule(l) + '</p>' : ''}
   <h3>单次配方</h3><div class="recipe">${l.ingredients.map(([id, n]) => `<span>${icons[id] ? img(id) : ''}${items[id]} × ${n}</span>`).join(' + ') || '直接采集'} ${ic('arrow-right', 15)} <span>${img(l.id)} ${items[l.id]} × ${l.output}</span></div>
   <h3>${hours === 1 ? '每小时' : '每日'}产出去向</h3>
   <p>产出 ${num(l.rate * hours, 1)} · 可售 ${num(l.sell * hours, 1)} · 预留口粮 ${num(l.food * hours, 1)}<br>预计销售额 ${num(l.sale * hours)} 家园币</p>
@@ -290,9 +302,11 @@ function help() {
   <h3>用电与住宅</h3><p>8 级开放住宅区，12 级开放电力。每档重新规划产线和阵容，实际可用住宅位按总容量扣除工作伊莫、发电和搬运计算。各档是离线求解的候选方案，未穷举所有分配。电力设备最高按 120% 运行，供电不足按比例降速。住宅区需手动放置伊莫，收集瓶容量按社区等级表估算，23–25 级请校准实际容量。</p>
   <p>性格字母按设施标注。普通档未计入性格加成，虹光档假定岗位均匹配。兼岗字母相冲时，估算可能偏高，可在模拟器中按推荐性格重算。</p>
   <h3>适用范围 · 2026.12.15</h3>
-  <p>1 级提供引导，2–22 级按等级分别计算。23–25 级沿用 22 级产线作为过渡，升级清单独立列出。数据基于版本 3846247，补入 S2 的龙舌兰糖浆用水和五项售价调整。走路、休息、缺料、供电不足和版本差异会影响实收。</p>
+  <p>1 级提供引导，2–22 级按等级分别计算。23–25 级沿用 22 级产线作为过渡，升级清单独立列出。数据基于版本 3846247，补入 S2 的龙舌兰糖浆用水和五项售价调整。珍珠按温暖 +1 满速估算，需自行安排温区。走路、休息、缺料、供电不足和版本差异会影响实收。</p>
   <h3>参考资料</h3>
   <p>${[
+    ['汐语沙堡配方及家族限制', 'https://aniimotools.dev/systems/homeland/stations/tidewhisper-sandcastle/'],
+    ['花舞风车配方及光照要求', 'https://aniimotools.dev/systems/homeland/stations/floral-windmill/'],
     ['住宅与祈愿星', 'https://gamewith.ai/aniimo/zh-hant/articles/home-building-guide'],
     ['性格与工作效率', 'https://aniimo.lin3.net/tools/personality'],
     ['收集瓶容量', 'https://www.aniimoverse.com/guides/homeland-priorities'],

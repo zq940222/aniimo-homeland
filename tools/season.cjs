@@ -1,4 +1,6 @@
 module.exports = (D) => {
+  // Build 3846247 omits Shelly's family on quick pearls. Both recipes require it.
+  D.recipes.find((r) => r.id === 4020084).fam = 1019
   for (const [id, price] of Object.entries({
     4010015: 7760,
     4010156: 4200,
