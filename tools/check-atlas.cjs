@@ -7,9 +7,9 @@ for (const file of ['guide-data.js', 'atlas-data.js', 'atlas.js'])
 const { pets, gear } = vm.runInContext('ATLAS', ctx)
 const { teams, effects, fit, picks, upgradeInfo } = vm.runInContext('Atlas', ctx)
 const forms = pets.flatMap((p) => p.forms)
-assert.equal(pets.length, 120)
-assert.equal(gear.length, 28)
-assert.equal(forms.filter((f) => !f.homeOnly).length, 224)
+assert.equal(pets.length, 137)
+assert.equal(gear.length, 31)
+assert.equal(forms.filter((f) => !f.homeOnly).length, 293)
 assert.equal(new Set(forms.map((f) => f.id)).size, forms.length)
 assert.equal(new Set(teams.map((t) => t.element)).size, 9)
 for (const o of [...pets, ...gear]) {
@@ -23,7 +23,7 @@ for (const g of gear) {
   assert.equal(upgradeInfo(g, 0, 5).xp, 1000)
   assert.equal(upgradeInfo(g, 1, 10).xp, 3250)
   assert.equal(upgradeInfo(g, 2, 15).xp, 6750)
-  assert.equal(upgradeInfo(g, 2, 15).stat, g.name === '神奇暖绒' ? 12 : 20)
+  assert.equal(upgradeInfo(g, 2, 15).stat, { 神奇暖绒: 12, 海之潮音: 40, 御浪之盾: 16 }[g.name] || 20)
   assert.throws(() => upgradeInfo(g, 0, 6))
 }
 for (const [id, p] of Object.entries(vm.runInContext('GUIDE.pets', ctx))) {
@@ -31,13 +31,16 @@ for (const [id, p] of Object.entries(vm.runInContext('GUIDE.pets', ctx))) {
   assert.ok(match, p.name)
   assert.deepEqual(match.home, p.skills, p.name + ' ' + p.form)
 }
+assert.equal(new Set(teams.filter((t) => !t.old).map((t) => t.element)).size, 9)
 for (const t of teams) {
+  if (!t.old) assert.ok(t.refs.length && t.refs.every((id) => vm.runInContext('Atlas.skillNames', ctx)[id]))
   assert.equal(t.steps.length, 4)
   assert.equal(new Set(t.steps.map((s) => s.pet.name)).size, 4, t.title)
   for (const s of t.steps) {
     assert.ok(s.f?.moves.includes(s.move), t.title + ' ' + s.pet.name + ' ' + s.move)
     assert.ok(gear.some((g) => g.name === s.item))
-    assert.ok(picks(s.f).includes(s.item))
+    assert.ok(!s.pet.preview)
+    if (!t.old) assert.ok(picks(s.f).includes(s.item), s.item)
   }
 }
 for (const p of pets)

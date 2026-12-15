@@ -16,13 +16,20 @@
 - **性格试算** 在「家园模拟器 → 工作伊莫」选择「按推荐或实际性格」。默认按各组推荐字母计算，也能指定每组的四字母性格。兼岗出现相斥字母时优先保证预计工时较长的岗位，切换设备数量会更新推荐。匹配可让对应设施的工作速度提高 20%，实际净收入还受原料和下游产能影响。种植、环境、发电和电力设备不计性格加成。
 - **升级清单** 按游戏界面调整所需数量与已有库存，自动计算缺口。21、22 级微晶矿板在两个社区来源的数字不同，默认使用 Aniimo Camp 列出的 460、1,320，页面同时展示另一组记录。
 
+## 种植兼岗
+
+工作伊莫和模拟器按配方列出土系开垦、草系播种、水系浇水，以及草系采集或暗系收割。每只每小时共 60 分钟，按预设中非种植岗位占用的时间先作预留。由种植组按自身全部相关能力分担各道工序，搬运维持独立预算。工时按能力等级、作物轮次、每道工序 0.5 分钟的走动估值及开启自动浇水时的两次浇水计算。缺岗的作物单独停产，其余按能共同完成的最大比例估算。
+
+在模拟器中点击「试算少派 1 只」，可尝试减员并至多换一组专职种植伊莫。只列出模拟作物工时充足、各产线不减产、净收入不降低的搭配。每次试算仅释放一个名额，未遍历所有排班。派驻、移动时间和实际产量仍需游戏内确认。
+
 ## 伊莫图谱与配队
 
-- **图谱** 收录 120 种伊莫的 224 个战斗形态。可按名称、技能、属性、定位、家园能力及虹光筛选。不同形态共用该种的立绘，点开切换形态查看数值。虹光胖胖獭、虹光花舞兰、虹光钱兜兜另有家园记录，缺少战斗数据。
-- **配队** 提供 11 套 PvE 出场顺序、关键技能、携带物与替换思路。没有收录阵容的形态按属性和定位试配，技能联动未经实战核验。
-- **携带物** 28 种携带物可按名称、效果和伊莫检索。查看获取途径时请在游戏内确认首领奖励条件和商店库存。选择品质、拖动等级可查看基础加成和累计经验，试算不包含进阶效果。
-- 战斗与配装数据、立绘和物品图标来自 [Aniimo Wiki 图鉴](https://aniimowiki.dev/zh/aniimo/)和[携带物目录](https://aniimowiki.dev/zh/held-items/)，游戏素材权利归原权利人。搭配参考 [Wiki 阵容](https://aniimowiki.dev/zh/best-teams/)、[元素配队](https://www.enjoygm.com/zh-TW/blog/aniimo/aniimo-elemental-team-comps)及[开荒攻略](https://gl.ali213.net/html/2026-9/1810881.html)。社区数据可能与当前游戏版本有差异。
-- 已提交静态数据，网站运行不依赖外部图鉴服务。如需重新生成，用 `python3 tools/build-atlas.py 资料目录` 读取本地的 `dex.html`、`held-items.html`、`held/<道具英文标识>.html`、`art/*.webp` 和 Aniimax E-mode 的 `aniimo_homeland.csv`。运行 `node tools/check-atlas.cjs` 核对形态、技能、家园能力、阵容、素材与强化上限。
+- **图谱** 收录 137 种伊莫的 293 个战斗形态。可按名称、技能、属性、定位、家园能力及虹光筛选。不同形态共用该种的立绘，点开切换形态查看数值。虹光胖胖獭、虹光花舞兰另有家园记录，缺少战斗数据。
+- **配队** 默认展示 S2 的 11 套 PvE 出场顺序、关键技能、携带物与替换思路。按社区阵容和机制推演区分，早期 11 套另存为旧版参考。没有收录阵容的形态按属性和定位试配，技能联动未经实战核验。
+- **携带物** 31 种携带物可按名称、效果和伊莫检索。查看获取途径时请在游戏内确认首领奖励条件和商店库存。选择品质、拖动等级可查看基础加成和累计经验，试算不包含进阶效果。
+- 2026-12-15 参考[官方 S2 与补丁公告](https://steamcommunity.com/app/4126040/allnews/?l=schinese)、[AniimoTools 物种和形态](https://aniimotools.dev/zh-cn/planner/damage/)、[携带物](https://aniimotools.dev/systems/held-items/)、[技能库](https://aniimo.th.gl/zh-CN/db/skills)和[社区阵容](https://aniimoguide.com/best-teams)。S2 新增图标与数据来自 AniimoTools。阵容内附技能和视频链接，短视频只依据公开标题及说明作为延伸阅读。新增形态的候选技能按物种技能与属性筛选，未逐项验证可装备性。鸣海螺与号胜象为 12 月 18 日活动预览。
+- 早期战斗与配装数据、立绘和物品图标来自 [Aniimo Wiki 图鉴](https://aniimowiki.dev/zh/aniimo/)和[携带物目录](https://aniimowiki.dev/zh/held-items/)，游戏素材权利归原权利人。搭配参考 [Wiki 阵容](https://aniimowiki.dev/zh/best-teams/)、[元素配队](https://www.enjoygm.com/zh-TW/blog/aniimo/aniimo-elemental-team-comps)及[开荒攻略](https://gl.ali213.net/html/2026-9/1810881.html)。社区数据可能与当前游戏版本有差异。
+- 已提交静态数据，网站运行不依赖外部图鉴服务。如需重新生成，用 `python3 tools/build-atlas.py 资料目录` 读取本地的 `dex.html`、`held-items.html`、`held/<道具英文标识>.html`、`art/*.webp` 和 Aniimax E-mode 的 `aniimo_homeland.csv`。另需将 AniimoTools 伤害计算器的本地物种清单保存到 `s2/calc.json`、技能分片保存到 `s2/s0.json` 至 `s2/s7.json`，以及相关图标保存到 `s2/art/`。运行 `node tools/check-atlas.cjs` 核对形态、技能、家园能力、阵容、素材与强化上限。
 
 ## 数据与边界
 

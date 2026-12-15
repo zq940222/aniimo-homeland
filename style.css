@@ -1950,3 +1950,94 @@ body:has(dialog[open]) {
     font-size: 12px;
   }
 }
+
+.harvest {
+  color: #526a60;
+  margin-top: 3px;
+}
+.farm-board {
+  background: #f6faf7;
+  border: 1px solid #dfece4;
+  padding: 16px;
+  border-radius: 16px;
+  margin: 18px 0;
+}
+.farm-board .head {
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.farm-board strong,
+.farm-board summary {
+  color: var(--green);
+  font-size: 14px;
+}
+.farm-board summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.farm-board p {
+  font-size: 13px;
+  margin: 8px 0;
+  color: #4c675d;
+}
+.farm-board .farm-warn {
+  color: #aa4c24;
+  font-weight: 650;
+}
+.farm-worker {
+  width: 100%;
+  justify-content: flex-start;
+  border-top: 1px solid #dfece4;
+  padding: 12px 0;
+  text-align: left;
+  font-size: 14px;
+  gap: 11px;
+}
+.farm-worker:hover b {
+  color: var(--green);
+}
+.farm-worker small {
+  display: block;
+  color: #597266;
+  font-size: 13px;
+  line-height: 1.65;
+}
+.farm-worker > span:last-child {
+  margin-left: auto;
+  white-space: nowrap;
+  color: var(--green);
+  font-size: 13px;
+}
+@media (max-width: 600px) {
+  .crop .harvest {
+    grid-column: 2;
+    font-size: 11px;
+  }
+  .farm-board {
+    padding: 11px;
+  }
+  .farm-worker {
+    display: grid;
+    grid-template-columns: 42px 1fr;
+    gap: 3px 9px;
+  }
+  .farm-worker > .face {
+    grid-row: 1/3;
+    align-self: start;
+  }
+  .farm-worker > span:last-child {
+    margin-left: 0;
+    grid-column: 2;
+  }
+  .farm-worker small {
+    font-size: 12px;
+  }
+}
+
+.farm-actions {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+  margin: 12px 0;
+}

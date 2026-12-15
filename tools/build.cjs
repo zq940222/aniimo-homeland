@@ -48,11 +48,15 @@ function generate(rv, prism, suffix = '') {
       )
     : []
   const members = []
+  const cropJobs = new Set(p.lines.flatMap((l) => Object.keys(l.cropJobs || {})))
   for (const { aniimo: a, count, jobs } of roster.members) {
     const jobIds = jobs.map((j) => j.job)
+    const farmJobs = jobs.filter((j) => cropJobs.has(j.job))
+    const reserved = jobs.filter((j) => !cropJobs.has(j.job)).reduce((sum, j) => sum + (j.time ?? j.load), 0)
     const old = members.find((m) => m.id === a.id && m.jobIds.join() == jobIds.join())
     if (old) {
       old.count += count
+      if (old.farm) old.farm.reserve += reserved
       for (const j of jobs) old.loads[j.job] += j.load
       continue
     }
@@ -68,6 +72,7 @@ function generate(rv, prism, suffix = '') {
     const requirements = jobIds.map((j) => P.parseJob(D, j))
     members.push({
       id: a.id,
+      farm: farmJobs.length ? { jobs: farmJobs.map((j) => jobName(j.job)), reserve: reserved } : undefined,
       count,
       jobIds,
       loads: Object.fromEntries(jobs.map((j) => [j.job, j.load])),
@@ -101,6 +106,21 @@ function generate(rv, prism, suffix = '') {
       minutes: (recipe.t - recipe.wc) / 60,
       dry: recipe.t / 60,
       force: recipe.force,
+      operations: recipe.ops
+        .filter((o) => o.wl)
+        .concat(recipe.wc ? Array(2).fill({ ab: 'Water', lv: 1, f: 3013, wl: 6 }) : [])
+        .map((o) => ({
+          skill: zh(o.ab),
+          task:
+            o.ph === 'post'
+              ? o.ab === 'Dark'
+                ? '收割'
+                : '采集'
+              : { Earth: '开垦', Grass: '播种', Water: '浇水' }[o.ab],
+          minutes: [1, 2, 3, 4].map((v) =>
+            round(p.inputs.cropOpOverhead + o.wl / P.workPerMinute(o.lv, v, o.f, false)),
+          ),
+        })),
       needs: [...new Set(recipe.ops.filter((o) => o.wl).map((o) => zh(o.ab)))],
     }
   }

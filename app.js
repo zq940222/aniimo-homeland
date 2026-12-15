@@ -71,7 +71,7 @@ function crops() {
         'line-' + p.lines.indexOf(l),
         `<span class="field">${l.facility}</span>${img(l.id)}
     <strong>${name(l)}</strong><b>${l.qty} <small>块</small></b>
-    <span class="climate">${climate(l.zone)}</span>`,
+    <span class="climate">${climate(l.zone)}</span><small class="harvest">${GUIDE.crops[l.key].needs.includes('暗') ? '暗系收割' : '草系采集'}</small>`,
         'crop ' + (l.facility === '农田' ? 'farm' : 'wood'),
       ),
     )
@@ -129,7 +129,7 @@ function team(full = false) {
   const summary = `<span class="muted"><b>${workers()}</b> / ${p.cap} 只</span>`
   return `<section class="panel ${full ? 'full' : ''}">${heading('paw-print', '推荐伊莫', summary)}
     ${full ? `<p class="hint">每行是一组岗位，同名伊莫的数量需要相加。${p.haul ? '另留 1 只擅长搬运的伊莫，已计入总数。' : '由水系或土系伊莫兼任搬运。'}性格含对应字母时，该设施工作速度可提高 20%。兼岗冲突按工时较长的设施优先，点击头像查看分工。</p>` : ''}
-    <div class="members">${p.members
+    ${full ? farmBoard(simulate(p, fresh(p), GUIDE.crops).farm, false) : ''}<div class="members">${p.members
       .slice(0, full ? undefined : 6)
       .map((_, i) => member(i, full))
       .join('')}</div>
@@ -257,7 +257,7 @@ function detail(i) {
   modal(
     img(l.id) + name(l),
     `<div class="desc">${l.facility} Lv.${l.level} 以上 × ${l.qty} ${l.mod ? ' · ' + l.mod : ''}
-  <br>${l.zone || l.crop ? climate(l.zone) : ''} ${l.crop ? '浇水开启' : l.skill === '电力' ? '启用电力模式 · ' + l.watts + ' W / 台' : '能力 · ' + l.skill + ' · 性格 ' + (l.mbti || '不限')}</div>
+  <br>${l.zone || l.crop ? climate(l.zone) : ''} ${l.crop ? farmTasks(GUIDE.crops[l.key]) : l.skill === '电力' ? '启用电力模式 · ' + l.watts + ' W / 台' : '能力 · ' + l.skill + ' · 性格 ' + (l.mbti || '不限')}</div>
   ${l.familyName ? '<p class="hint">' + playRule(l) + '</p>' : ''}
   <h3>单次配方</h3><div class="recipe">${l.ingredients.map(([id, n]) => `<span>${icons[id] ? img(id) : ''}${items[id]} × ${n}</span>`).join(' + ') || '直接采集'} ${ic('arrow-right', 15)} <span>${img(l.id)} ${items[l.id]} × ${l.output}</span></div>
   <h3>${hours === 1 ? '每小时' : '每日'}产出去向</h3>

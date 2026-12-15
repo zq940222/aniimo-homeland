@@ -71,5 +71,67 @@ for card in re.findall('<a class="item-card".*?</a>', (src / 'held-items.html').
     assert set(builds) <= pets.keys()
     gear.append(dict(name=field(card,'h2'), key=key, attr=field(card,'span class="eyebrow"'),
                      art=art(card), obtain=obtain, builds=builds, base=[t['v'] for t in info['tiers']]))
+# Merge the S2 form catalog by numeric form ID. The damage kit is species-wide.
+season = src / 's2'
+roster = json.loads((season / 'calc.json').read_text())['roster']
+kits = {k: v for path in season.glob('s?.json') for k, v in json.loads(path.read_text()).items()}
+by_id = {int(row['pet_id']): row for row in rows}
+known = {f['id']: f for p in pets.values() for f in p['forms']}
+
+
+def season_art(file):
+    source = season / 'art' / file
+    if source.read_bytes()[8:12] != b'WEBP':
+        raise ValueError(file)
+    shutil.copyfile(source, out / file)
+    return file
+
+
+for name, key, attr, base, obtain in [
+    ('海之潮音', '029', '暴击伤害', [5, 10, 20], ['鸣海之音 × 30 兑换']),
+    ('御浪之盾', '030', '冰元素强化', [2, 4, 8], ['头目 · 魔陶偶', '探索宝箱']),
+    ('盈潮海戒', '031', '回能', [3, 5, 10], ['头目 · 蛮斗蟹', '探索宝箱'])
+]:
+    gear.append(dict(name=name, key=key, attr=attr, art=season_art('icon-'+key+'.webp'),
+                     base=[v/100 for v in base], obtain=obtain, builds=[], season=2))
+
+for entry in roster:
+    slug = entry['slug']
+    kit = kits[slug]
+    base = by_id[int(kit['form'])]
+    if slug not in pets:
+        pets[slug] = dict(key=slug, name=entry['name'], family=base['family'],
+                          art=season_art(slug+'.webp'), forms=[], season=2)
+    pet = pets[slug]
+    if slug in ('conchkid', 'tempestra'):
+        pet['preview'] = '12 月 18 日活动开放，暂不计入当前配队'
+    for code in kit.get('rec', []):
+        item = gear[int(code)-1]
+        if slug not in item['builds']:
+            item['builds'].append(slug)
+    for variant in entry.get('forms', [{}]):
+        pid = int(variant.get('id') or kit['form'])
+        row = by_id[pid]
+        assert row['family'] == pet['family']
+        stats = [entry['stats'][k] for k in ('hp','atk','break','pdef','mdef','regen')]
+        elements = variant.get('elements', entry['elements'])
+        if pid in known:
+            f = known[pid]
+            assert f['stats'] == stats
+            for move in kit['kit']:
+                if move['kind'] == 'ultimate' and move['element'] in elements:
+                    label = move['name']['zh-cn']
+                    if label not in f['moves']:
+                        f['moves'].append(label)
+            continue
+        home = {v:int(row[k]) for k,v in labels.items() if int(row[k])}
+        form = variant.get('name', '虹光' if row['form']=='Prismana Form' else '基础').replace('形态','')
+        moves = list(dict.fromkeys(s['name']['zh-cn'] for s in kit['kit']
+                                  if s['kind'] != 'basic' and s['element'] in elements))
+        role = roles[entry['role']] if entry['role'] else pet['forms'][0]['role']
+        pet['forms'].append(dict(id=pid, form=form, elements=''.join(labels[e] for e in elements),
+                                 stats=stats, role=role, moves=moves, home=home, season=2))
+
+
 payload = dict(pets=list(pets.values()), gear=gear, enhancement=enhancement)
 Path('atlas-data.js').write_text('const ATLAS = '+json.dumps(payload,ensure_ascii=False,separators=(',',':'))+'\n')

@@ -27,6 +27,13 @@ for (let rv = 2; rv <= 22; rv++)
       const initial = run()
       assert(Math.abs(initial.net - plan.net) < 0.001, 'Income mismatch at ' + rv)
       assert.equal(initial.grid.ratio, 1)
+      assert.equal(initial.farm.blocked.size, 0)
+      assert.equal(initial.farm.ratio, 1)
+      for (const w of initial.farm.crew) {
+        assert(w.minutes <= 60 * w.count + 1e-6)
+        assert(w.tasks.reduce((s, t) => s + t.minutes, 0) <= w.minutes + 1e-6)
+        assert(w.tasks.every((t) => w.skills[t.skill] > 0))
+      }
       assert.equal(initial.grid.generators, plan.devices.find((d) => d.zone === '供电')?.count || 0)
       assert.equal(initial.grid.working + initial.grid.residents, plan.cap)
       for (const mode of ['match', 'none']) {
@@ -155,3 +162,30 @@ assert(rate(calc(), '旋转木马磨坊') > rate(fit, '旋转木马磨坊'))
 state.qty = balanced.lines.map((l) => (l.facility === '摩天轮纺车' ? 0 : l.qty))
 assert.equal(prefs().letters, 'TJ')
 console.log('Power, residential slots, star yields and personality conflicts validated')
+
+const { farmSuggestions, farmSchedule } = vm.runInContext('({farmSuggestions,farmSchedule})', sandbox)
+const baseline = fresh(balanced)
+const candidate = farmSuggestions(balanced, baseline).find(
+  (x) => GUIDE.pets[x.id]?.name === '蟹葱葱' && GUIDE.pets[baseline.ids[x.j]].name === '刺剑玫',
+)
+assert(candidate)
+assert.equal(candidate.trial.grid.residents, 18)
+assert.equal(candidate.trial.farm.ratio, 1)
+assert(Math.abs(candidate.trial.net - balanced.net) < 0.001)
+assert.equal(baseline.staff[candidate.j], 3)
+const crab = candidate.trial.farm.crew.find((w) => w.id === candidate.id)
+assert(crab.tasks.some((t) => t.skill === '草') && crab.tasks.some((t) => t.skill === '土'))
+const before = simulate(balanced, baseline, GUIDE.crops)
+const dry = simulate(balanced, { ...baseline, water: false }, GUIDE.crops)
+assert(!dry.farm.jobs.some((j) => j.skill === '水'))
+assert(before.farm.jobs.some((j) => j.skill === '水'))
+const one = { members: [{ count: 1, id: candidate.id, farm: { reserve: 0 } }] }
+const pair = { ids: [candidate.id], staff: [1], water: false }
+const crop = { c: GUIDE.crops[4020081], rate: 600 }
+const single = farmSchedule(one, pair, [crop])
+assert(single.ratio > 0 && single.ratio < 1)
+assert(single.crew[0].tasks.reduce((s, t) => s + t.minutes, 0) <= 60.00001)
+const mixed = farmSchedule(one, pair, [crop, { c: GUIDE.crops[4001008], rate: 60 }])
+assert(mixed.blocked.get(4001008).includes('暗系收割'))
+assert.equal(mixed.ratio, single.ratio)
+console.log('Farm task sharing, harvest requirements, water toggle and RV21 residence tradeoff validated')
