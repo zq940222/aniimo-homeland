@@ -6,6 +6,7 @@ const views = {
   sim: ['layout-grid', '家园模拟器'],
   team: ['paw-print', '工作伊莫'],
   upgrade: ['circle-arrow-up', '升级清单'],
+  dex: ['book-open', '伊莫图谱'],
   ...(community ? { community: ['book-open', '玩家攻略'] } : {}),
 }
 const ic = (name, size = 18) =>
@@ -166,6 +167,7 @@ function render() {
     sim: '家园模拟器',
     team: '工作伊莫搭配',
     upgrade: '房车升级清单',
+    dex: '伊莫图谱与配队',
     community: '玩家攻略',
   }[view]
   document.title = title + ' · 伊莫家园攻略'
@@ -177,6 +179,11 @@ function render() {
     .join('')
   $('#help').innerHTML = ic('circle-help') + '数据说明'
   $('h1').textContent = title
+  if (view === 'dex') {
+    $('#allocation').innerHTML = ''
+    Atlas.render()
+    return
+  }
   if (view === 'community') {
     $('#allocation').innerHTML = ''
     community.render()
@@ -280,6 +287,7 @@ function pet(i) {
       )
       .join('') || '<p>负责环境或供电设施，建议把伊莫锁定到对应设备。</p>'
   }
+  <button class="ax-link" data-atlas="pet/${m.id}">查看伊莫图谱与配队 ${ic('chevron-right', 14)}</button>
   <p class="hint">同一种伊莫可能分配在多组岗位。优先保证高负荷设施有人工作，再安排空闲时间兼岗。</p>`,
   )
 }

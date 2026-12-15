@@ -22,6 +22,9 @@ fs.mkdirSync(out, { recursive: true })
 for (const path of [
   'style.css',
   'app.js',
+  'atlas.js',
+  'atlas-data.js',
+  'atlas.css',
   'community.js',
   'community.css',
   'simulator.js',

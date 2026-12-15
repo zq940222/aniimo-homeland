@@ -2,7 +2,7 @@
 
 离线优先的中文 Web 工具，默认房车 21 级、虹光优先。双击 `index.html` 即可使用。也可在项目目录执行 `python3 -m http.server 5178 --bind 127.0.0.1`，访问 [家园模拟器](http://127.0.0.1:5178/#sim)。规划器可离线使用。模拟草稿只保存在当前浏览器和访问地址下，玩家社区需要联网并接入 Firebase。
 
-[在线使用](https://zq940222.github.io/aniimo-homeland/) · [家园模拟器](https://zq940222.github.io/aniimo-homeland/#sim) · [部署记录](https://github.com/zq940222/aniimo-homeland/actions/workflows/pages.yml)
+[在线使用](https://zq940222.github.io/aniimo-homeland/) · [家园模拟器](https://zq940222.github.io/aniimo-homeland/#sim) · [伊莫图谱](https://zq940222.github.io/aniimo-homeland/#dex) · [配队攻略](https://zq940222.github.io/aniimo-homeland/#dex/teams) · [携带物](https://zq940222.github.io/aniimo-homeland/#dex/gear) · [部署记录](https://github.com/zq940222/aniimo-homeland/actions/workflows/pages.yml)
 
 ![家园模拟器](preview.png)
 
@@ -15,6 +15,14 @@
 - **玩耍岗位** 按配方限定家族。[汐语沙堡](https://aniimotools.dev/systems/homeland/stations/tidewhisper-sandcastle/)的两种珍珠都用贝壳星家族，优先星骑士（J）。甜妮妮适合甜筒。珍珠按温暖 +1 满速估算，需自行安排温区，常温约八成效率。[花舞风车](https://aniimotools.dev/systems/homeland/stations/floral-windmill/)的两种鳞粉都用荧粉蝶家族，优先美梦蝶（N），无光照时停产。
 - **性格试算** 在「家园模拟器 → 工作伊莫」选择「按推荐或实际性格」。默认按各组推荐字母计算，也能指定每组的四字母性格。兼岗出现相斥字母时优先保证预计工时较长的岗位，切换设备数量会更新推荐。匹配可让对应设施的工作速度提高 20%，实际净收入还受原料和下游产能影响。种植、环境、发电和电力设备不计性格加成。
 - **升级清单** 按游戏界面调整所需数量与已有库存，自动计算缺口。21、22 级微晶矿板在两个社区来源的数字不同，默认使用 Aniimo Camp 列出的 460、1,320，页面同时展示另一组记录。
+
+## 伊莫图谱与配队
+
+- **图谱** 收录 120 种伊莫的 224 个战斗形态。可按名称、技能、属性、定位、家园能力及虹光筛选。不同形态共用该种的立绘，点开切换形态查看数值。虹光胖胖獭、虹光花舞兰、虹光钱兜兜另有家园记录，缺少战斗数据。
+- **配队** 提供 11 套 PvE 出场顺序、关键技能、携带物与替换思路。没有收录阵容的形态按属性和定位试配，技能联动未经实战核验。
+- **携带物** 28 种携带物可按名称、效果和伊莫检索。查看获取途径时请在游戏内确认首领奖励条件和商店库存。选择品质、拖动等级可查看基础加成和累计经验，试算不包含进阶效果。
+- 战斗与配装数据、立绘和物品图标来自 [Aniimo Wiki 图鉴](https://aniimowiki.dev/zh/aniimo/)和[携带物目录](https://aniimowiki.dev/zh/held-items/)，游戏素材权利归原权利人。搭配参考 [Wiki 阵容](https://aniimowiki.dev/zh/best-teams/)、[元素配队](https://www.enjoygm.com/zh-TW/blog/aniimo/aniimo-elemental-team-comps)及[开荒攻略](https://gl.ali213.net/html/2026-9/1810881.html)。社区数据可能与当前游戏版本有差异。
+- 已提交静态数据，网站运行不依赖外部图鉴服务。如需重新生成，用 `python3 tools/build-atlas.py 资料目录` 读取本地的 `dex.html`、`held-items.html`、`held/<道具英文标识>.html`、`art/*.webp` 和 Aniimax E-mode 的 `aniimo_homeland.csv`。运行 `node tools/check-atlas.cjs` 核对形态、技能、家园能力、阵容、素材与强化上限。
 
 ## 数据与边界
 
@@ -51,7 +59,7 @@ python3 -m http.server 5179 --bind 127.0.0.1 --directory _preview
 
 ## 自动部署
 
-推送到 `main` 后，GitHub Actions 运行 JavaScript 语法检查和 `node tools/check.cjs`。通过后只打包网页、静态资源和许可文件，发布到 GitHub Pages。检查失败时保留上一次成功部署的站点。也可在 Actions 里选择「Deploy homepage」，从 `main` 手动运行。
+推送到 `main` 后，GitHub Actions 运行 JavaScript 语法检查、`node tools/check.cjs` 和 `node tools/check-atlas.cjs`。通过后只打包网页、静态资源和许可文件，发布到 GitHub Pages。检查失败时保留上一次成功部署的站点。也可在 Actions 里选择「Deploy homepage」，从 `main` 手动运行。
 
 ## 维护
 

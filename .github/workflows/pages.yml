@@ -23,6 +23,7 @@ jobs:
         run: |
           for file in *.js; do node --check "$file"; done
           node tools/check.cjs
+          node tools/check-atlas.cjs
       - name: Prepare website
         env:
           FIREBASE_WEB_CONFIG: ${{ vars.FIREBASE_WEB_CONFIG }}
