@@ -2,6 +2,8 @@
 
 离线优先的中文 Web 工具，默认房车 21 级、虹光优先。双击 `index.html` 即可使用。也可在项目目录执行 `python3 -m http.server 5178 --bind 127.0.0.1`，访问 [家园模拟器](http://127.0.0.1:5178/#sim)。网页无外部运行依赖，保存数据只在当前浏览器和当前访问地址下有效。
 
+[在线使用](https://zq940222.github.io/aniimo-homeland/) · [家园模拟器](https://zq940222.github.io/aniimo-homeland/#sim) · [部署记录](https://github.com/zq940222/aniimo-homeland/actions/workflows/pages.yml)
+
 ![家园模拟器](preview.png)
 
 ## 使用
@@ -19,7 +21,11 @@
 - 基于 [Shinumino 的规划器](https://github.com/Shinumino/aniimo-homeland-planner) 3846247 数据，按照 [S2 公告](https://steamcommunity.com/app/4126040/announcements/?l=schinese) 和 [Aniimax E-mode](https://github.com/wunyee/aniimax-emode) 修正五项售价和龙舌兰糖浆配方。常驻产线假设当级设施、地块和模组已升满，预留全员食物，卖出剩余产物，扣除种子费。没有计算限时活动、订单、升级备料和建造费用。普通模式按 3 级能力上限估算，虹光按最优能力与性格匹配估算。模型差额包含阵容、配方和性格变化。
 - 模拟按推荐配置的稳定时均产量折算，按依赖顺序消耗原料并限制下游产量。同原料优先分给靠前且能开工的产线，不自动重排配方。改变台数按原有单台平均产量缩放，换岗按工种速度和人数比例折算。发电量由发电岗位的人数和能力决定，用电按运行台数计算，电力效率为供电除以用电，最高 120%。设备停产后需在工作伊莫页手动减员才能空出名额。假设运输和食物缺额可补充，地块网格不模拟寻路、实时生长过程和物理覆盖范围。结果供规划参考。
 - 住宅名额按房车容量扣除所有工作伊莫和额外搬运计算。各档是多次求解后去重的候选配置，未遍历所有可能。按[住宅指南](https://gamewith.ai/aniimo/zh-hant/articles/home-building-guide)估算每只每天普通 120 星、单加成 180 星、双加成 270 星，假定名额派满并及时收取。[收集瓶容量](https://www.aniimoverse.com/guides/homeland-priorities)为社区估值，可自行校准。住宅区祈愿星单独统计。
-- [中文译名](https://aniimowiki.dev/zh/homeland/)与[升级资料](https://aniimocamp.com/zh-hans/camp/#season-upgrades)来自社区。图标取自 [Beskor](https://aniimo.gg/database/) 的公开物品与伊莫图鉴，版权归游戏原权利人所有。项目为非官方本地玩家工具，未获得游戏素材再发布授权。横幅为原创 AI 插画。UI 线框图标来自 Lucide。组件许可在 `licenses/`。
+- [中文译名](https://aniimowiki.dev/zh/homeland/)与[升级资料](https://aniimocamp.com/zh-hans/camp/#season-upgrades)来自社区。图标取自 [Beskor](https://aniimo.gg/database/) 的公开物品与伊莫图鉴，版权归游戏原权利人所有。项目为非官方玩家工具，未获得游戏素材再发布授权。横幅为原创 AI 插画。UI 线框图标来自 Lucide。组件许可在 `licenses/`。
+
+## 自动部署
+
+推送到 `main` 后，GitHub Actions 运行 JavaScript 语法检查和 `node tools/check.cjs`。通过后只打包网页、静态资源和许可文件，发布到 GitHub Pages。检查失败时保留上一次成功部署的站点。也可在 Actions 里选择「Deploy homepage」，从 `main` 手动运行。
 
 ## 维护
 
