@@ -607,6 +607,7 @@ function rows(r) {
   if (sub === 'machines') return machineBoard(r)
   return (
     '<p class="hint">可更换伊莫或减少在岗数量。选择「按推荐或实际性格」后，可逐组指定性格。留空的组按推荐字母计算，匹配设施工作速度 +20%。</p>' +
+    prismDirectory() +
     farmBoard(r.farm, true) +
     p.members.map((m, i) => (m.retired ? '' : workerRow(m, i))).join('')
   )
@@ -733,6 +734,7 @@ function simAction(action, b) {
     case 'choose':
       return chooseWorker(i)
     case 'assign':
+      if (!eligible(p.members[i], +b.dataset.id)) return
       if (draft.ids[i] !== +b.dataset.id && draft.types) delete draft.types[i]
       draft.ids[i] = +b.dataset.id
       dialog.close()
@@ -844,8 +846,14 @@ function alternatives(m) {
 }
 function chooseWorker(i) {
   const m = p.members[i]
+  const generator = p.devices.some((d) => d.zone === '供电' && d.staff.includes(i))
   const preview = (id) => {
-    if (!m.farm) return m.jobs.map((j) => j + ' Lv.' + pets[id].skills[j]).join(' · ')
+    const skills = m.jobs.map((j) => j + ' Lv.' + pets[id].skills[j]).join(' · ')
+    if (generator) {
+      const watts = p.supply[pets[id].skills.电 - 1]
+      return skills + ' · ' + num(watts, 1) + ' W/台 · 本组 ' + num(watts * draft.staff[i], 1) + ' W'
+    }
+    if (!m.farm) return skills
     const ids = [...draft.ids]
     ids[i] = id
     const farm = simulate(p, { ...draft, ids }, GUIDE.crops).farm
@@ -856,21 +864,33 @@ function chooseWorker(i) {
         : '暂无作物'
     return farmSkills(id) + '<br>' + info
   }
+  const ids = alternatives(m)
+  const groups = fieldOnly(m) || !rainbow ? [false, true] : [true, false]
+  const content = groups
+    .map((prism) => {
+      const choices = ids.filter((id) => pets[id].prism === prism)
+      if (!choices.length) return ''
+      return (
+        `<h3>${prism ? '虹光伊莫' : '普通及其他形态'} · ${choices.length} 种</h3>` +
+        choices
+          .map((id) =>
+            simButton(
+              'assign',
+              face(id) +
+                `<span class="petinfo"><strong>${pets[id].name} · ${pets[id].form}${id === m.id ? '<em>推荐</em>' : ''}</strong>${trait(i, id, true, draft)}
+      <span>${preview(id)}</span></span>${draft.ids[i] === id ? ic('check') : ''}`,
+              `data-index="${i}" data-id="${id}"`,
+              'member',
+            ),
+          )
+          .join('')
+      )
+    })
+    .join('')
   modal(
     '更换工作伊莫',
-    `<p class="hint">${work(i)} · 同组替换 ${draft.staff[i]} 只。下列伊莫可承担本组全部岗位。${m.farm ? '下方按当前地块和全组能力重新分配种植工时。' : '环境岗位按人数折算。'}</p>` +
-      alternatives(m)
-        .map((id) =>
-          simButton(
-            'assign',
-            face(id) +
-              `<span class="petinfo"><strong>${pets[id].name} · ${pets[id].form}${id === m.id ? '<em>推荐</em>' : ''}</strong>${trait(i, id, true, draft)}
-      <span>${preview(id)}</span></span>${draft.ids[i] === id ? ic('check') : ''}`,
-            `data-index="${i}" data-id="${id}"`,
-            'member',
-          ),
-        )
-        .join(''),
+    `<p class="hint">${work(i)} · 同组替换 ${draft.staff[i]} 只。下列伊莫可承担本组全部岗位。${m.farm ? '种植工时按当前地块重新分配。' : generator ? '按当前方案的发电机等级估算供电。' : p.devices.some((d) => d.staff.includes(i)) ? '环境岗位按在岗人数折算。' : '请留意能力等级和性格对效率的影响。'}</p>` +
+      content,
   )
 }
 function personalitySelector(i, id) {

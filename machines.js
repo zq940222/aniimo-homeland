@@ -68,6 +68,7 @@ function machineBoard(run) {
   return `<div class="machine-tools"><b>可放置 ${available.length} / ${MACHINES.length} 种设备</b>
   <label>${ic('search', 16)}<input type="search" id="machine-search" aria-label="搜索设备或产物" placeholder="搜索设备或产物"></label></div>
   <p class="hint">点击设备查看各级配方和工时。${run ? '同种设备共用台数上限，减至 0 停产。单批时间按当前供电或在岗伊莫估算，不含等料时间。' : '家园 2 级起可放置生产设备。'}</p>
+  ${run ? prismDirectory() : ''}
   <div id="machine-list">${['方案内设备', '其他可放置设备', '尚未解锁']
     .map((title, i) => {
       const group = cards.filter((c) => c.group === i)
@@ -132,6 +133,7 @@ function machineCatalog(index) {
     `<section class="machine-book">
     <h3>家园 Lv.${level} · ${lv ? '可放 ' + m.counts[level - 1] + ' 台，最高 Lv.' + lv : '尚未解锁'}</h3>
     <details><summary>各家园等级的放置上限</summary><div class="machine-ranges">${ranges}</div></details>
+    ${m.skill !== '玩耍' ? `<details class="machine-prisms"><summary>虹光备选 · ${m.skill}能力</summary>${prismList(prismChoices(m.skill), [m.skill])}</details>` : ''}
     <div class="batch-tools"><select id="machine-grade" aria-label="查看设备等级"><option value="0">全部等级 · 按新增配方</option>${current}${options}</select>
     ${m.mbti ? `<label><input type="checkbox" id="batch-match"> 匹配性格 ${m.mbti}（速度 +20%）</label>` : ''}</div>
     <p class="hint">单台每批，按饱食、环境满足估算，四舍五入到秒。高等级设备保留低等级配方，模组和活动需另满足条件。${m.watts ? '家园 12 级开启供电，功耗按所选设备等级计算。' : '此设备仅支持伊莫工作。'}</p>

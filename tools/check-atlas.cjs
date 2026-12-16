@@ -11,6 +11,16 @@ assert.equal(pets.length, 137)
 assert.equal(gear.length, 31)
 assert.equal(forms.filter((f) => !f.homeOnly).length, 293)
 assert.equal(new Set(forms.map((f) => f.id)).size, forms.length)
+const workers = vm.runInContext('GUIDE.pets', ctx)
+for (const p of pets) {
+  for (const f of p.forms.filter((f) => f.form === '虹光')) {
+    if (p.preview) assert(!workers[f.id], p.name)
+    else {
+      assert(workers[f.id]?.prism && !workers[f.id].grower, p.name)
+      assert.equal(workers[f.id].family, +p.family)
+    }
+  }
+}
 assert.equal(new Set(teams.map((t) => t.element)).size, 9)
 for (const o of [...pets, ...gear]) {
   const img = fs.readFileSync('assets/atlas/' + o.art)
@@ -26,7 +36,7 @@ for (const g of gear) {
   assert.equal(upgradeInfo(g, 2, 15).stat, { 神奇暖绒: 12, 海之潮音: 40, 御浪之盾: 16 }[g.name] || 20)
   assert.throws(() => upgradeInfo(g, 0, 6))
 }
-for (const [id, p] of Object.entries(vm.runInContext('GUIDE.pets', ctx))) {
+for (const [id, p] of Object.entries(workers)) {
   const match = pets.find((x) => x.name === p.name)?.forms.find((f) => f.id === +id)
   assert.ok(match, p.name)
   assert.deepEqual(match.home, p.skills, p.name + ' ' + p.form)

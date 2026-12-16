@@ -194,6 +194,34 @@ assert.equal(grid.load, 2400)
 assert.equal(grid.supply, 3000)
 assert.equal(grid.efficiency, 1.2)
 const gen = balanced.devices.find((d) => d.zone === '供电').staff[0]
+const prismChoices = vm.runInContext('prismChoices', sandbox)
+for (const [name, skill, count] of [
+  ['水井', '水', 9],
+  ['矿场', '土', 4],
+  ['升温炉', '火', 11],
+  ['噼啪发电机', '电', 7],
+]) {
+  const job =
+    balanced.lines.find((l) => l.facility === name && l.staff.length) ||
+    balanced.devices.find((d) => d.name === name)
+  const index = job.staff[0]
+  const ids = alternatives(balanced.members[index]).filter((id) => GUIDE.pets[id].prism)
+  assert.equal(ids.length, count, name)
+  assert.deepEqual(new Set(ids), new Set(prismChoices(skill)), name)
+  for (const id of ids) {
+    const trial = fresh(balanced)
+    trial.ids[index] = id
+    repairRoster(balanced, trial)
+    assert.equal(trial.ids[index], id)
+    const result = simulate(balanced, trial, GUIDE.crops)
+    assert(Number.isFinite(result.net))
+    if (index === gen) {
+      assert.equal(result.grid.supply, 2 * balanced.supply[GUIDE.pets[id].skills.电 - 1])
+      assert.equal(result.grid.efficiency, Math.min(1.2, result.grid.supply / grid.load))
+    }
+  }
+}
+console.log('RV21 rainbow alternatives, saved assignments and generator output validated')
 state.staff[gen]--
 assert.equal(calc().grid.residents, 18)
 assert.equal(calc().grid.efficiency, 0.625)

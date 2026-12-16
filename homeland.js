@@ -224,6 +224,78 @@ function housing() {
     refresh()
   }
 }
+// This reference covers a single facility. Whole-group swaps still use every
+// requirement, including shared work and family restrictions, in alternatives().
+const supportSkills = {
+  水井: '水',
+  矿场: '土',
+  升温炉: '火',
+  噼啪发电机: '电',
+  冷却装置: '冰',
+  日光灯: '光',
+}
+function prismDirectory() {
+  if (!p || !Object.keys(supportSkills).some((name) => p.capacity[name])) return ''
+  return btn('prisms', diamond + '查看各设备的虹光备选' + ic('chevron-right', 15), 'prism-link')
+}
+function prismChoices(skill) {
+  return Object.keys(pets)
+    .map(Number)
+    .filter((id) => pets[id].prism && pets[id].skills[skill])
+    .sort((a, b) => pets[b].skills[skill] - pets[a].skills[skill])
+}
+function prismList(ids, skills, generator = false) {
+  const groups = new Map()
+  for (const id of ids) {
+    const pet = pets[id]
+    const ability = skills.map((j) => j + ' Lv.' + pet.skills[j]).join(' · ')
+    const supply = generator ? ' · ' + num(p.supply[pet.skills.电 - 1], 1) + ' W/台' : ''
+    const key = ability + supply
+    if (!groups.has(key)) groups.set(key, [])
+    groups.get(key).push(`<button data-atlas="pet/${id}">${face(id)}${pet.name}</button>`)
+  }
+  return [...groups]
+    .map(([key, buttons]) => `<div class="prism-tier"><b>${key}</b><div>${buttons.join('')}</div></div>`)
+    .join('')
+}
+function prismAssignments(name) {
+  if (view !== 'sim') return ''
+  const staff = new Set([
+    ...p.devices.filter((d) => d.name === name).flatMap((d) => d.staff),
+    ...p.lines.filter((l) => l.facility === name).flatMap((l) => l.staff),
+  ])
+  return [...staff]
+    .map((i) =>
+      simButton(
+        'choose',
+        '更换 ' + pets[draft.ids[i]].name + ' × ' + draft.staff[i] + ic('chevron-right', 14),
+        'data-index="' + i + '"',
+        'reset',
+      ),
+    )
+    .join(' ')
+}
+function showPrisms() {
+  const facilities = Object.entries(supportSkills).filter(([name]) => p.capacity[name])
+  modal(
+    diamond + '设备虹光备选',
+    `<p class="hint">按单个设备的家园能力分组，点击头像查看图谱。整组换人还需满足兼岗要求。发电量按当前方案的发电机等级估算。</p>` +
+      facilities
+        .map(([name, skill]) => {
+          const ids = prismChoices(skill)
+          const mbti = MACHINES.find((m) => m.name === name)?.mbti
+          return `<h3 class="prism-title">${name} · ${ids.length} 种${mbti ? ' · 推荐性格 ' + mbti : ''}</h3>${prismAssignments(name)}${prismList(ids, [skill], name === '噼啪发电机')}`
+        })
+        .join(''),
+  )
+}
+function prismBackups(i) {
+  const member = p.members[i]
+  const ids = alternatives(member).filter((id) => id !== member.id && pets[id].prism)
+  if (!ids.length) return ''
+  const generator = p.devices.some((d) => d.zone === '供电' && d.staff.includes(i))
+  return `<h3>本组虹光备选 · ${ids.length} 种</h3>${prismList(ids, member.jobs, generator)}<p class="hint">以上伊莫可承担本组全部岗位。可在「家园模拟器 → 工作伊莫」中更换，查看实际收益变化。</p>`
+}
 function dispatch() {
   const current = view === 'sim' ? draft : null,
     a = allocation(p, current)
@@ -245,7 +317,7 @@ function dispatch() {
       .join('')
   modal(
     '用电与伊莫分工',
-    `<h3>${ic('zap')} 用电设备 · ${num(a.load)} W</h3>
+    `${prismDirectory()}<h3>${ic('zap')} 用电设备 · ${num(a.load)} W</h3>
  ${a.load ? `<p>发电机 × ${a.generators} · ${a.generatorIds.map((id) => pets[id].name).join('、') || '缺少发电伊莫'} · 供电 ${num(a.supply)} W<br>达到 120% 效率需 ${num(a.load * 1.2)} W</p>` : ''}
  ${group(true) || '<p>本档没有用电设备。</p>'}
  <h3>${ic('paw-print')} 伊莫直接工作</h3>

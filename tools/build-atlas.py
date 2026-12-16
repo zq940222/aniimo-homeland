@@ -141,5 +141,17 @@ for slug, pet in pets.items():
         f['moves'] = list(dict.fromkeys([s for s in defaults if s in active] + active + ultimate))
         f['ult'] = ultimate[0] if ultimate else None
 
+# The combat catalogue omits some rainbow forms with documented home abilities.
+species = {f['id'] // 100: p for p in pets.values() for f in p['forms']}
+for pid, row in by_id.items():
+    if row['form'] != 'Prismana Form':
+        continue
+    pet = species[pid // 100]
+    if any(f['id'] == pid for f in pet['forms']):
+        continue
+    assert row['family'] == pet['family']
+    home = {v: int(row[k]) for k, v in labels.items() if int(row[k])}
+    pet['forms'].append(dict(id=pid, form='虹光', home=home, homeOnly=True))
+
 payload = dict(pets=list(pets.values()), gear=gear, enhancement=enhancement)
 Path('atlas-data.js').write_text('const ATLAS = '+json.dumps(payload,ensure_ascii=False,separators=(',',':'))+'\n')

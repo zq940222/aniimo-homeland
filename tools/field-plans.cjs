@@ -5,7 +5,7 @@ const path = require('node:path')
 const fs = require('node:fs')
 const vm = require('node:vm')
 const skills = ['土', '草', '水', '暗']
-function addGrowers(guide) {
+function addWorkers(guide) {
   const atlas = vm.runInNewContext(
     fs.readFileSync(path.join(__dirname, '../atlas-data.js'), 'utf8') + ';ATLAS',
   )
@@ -14,7 +14,8 @@ function addGrowers(guide) {
       if (
         p.preview ||
         guide.pets[f.id] ||
-        (!skills.some((s) => f.home[s] >= (f.form === '虹光' ? 4 : 3)) &&
+        (f.form !== '虹光' &&
+          !skills.some((s) => f.home[s] >= 3) &&
           skills.filter((s) => f.home[s] >= 2).length < 2)
       )
         continue
@@ -25,7 +26,8 @@ function addGrowers(guide) {
         prism: f.form === '虹光',
         family: +p.family,
         fixed: '',
-        grower: true,
+        // Ordinary supplements remain limited to dedicated field work.
+        grower: f.form === '虹光' ? undefined : true,
       }
       guide.icons[f.id] = '../atlas/' + p.art
     }
@@ -138,7 +140,7 @@ function planFields(highs, guide, p) {
   return { remove, shared, growers }
 }
 module.exports = async function (guide, root) {
-  addGrowers(guide)
+  addWorkers(guide)
   const bin = Buffer.from(require(path.join(root, 'vendor/highs-wasm.js')), 'base64')
   const highs = await require(path.join(root, 'vendor/highs.js'))({
     instantiateWasm: (imp, done) => {

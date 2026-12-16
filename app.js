@@ -148,6 +148,7 @@ function team(full = false) {
   const summary = `<span class="muted"><b>${workers()}</b> / ${p.cap} 只</span>`
   return `<section class="panel ${full ? 'full' : ''}">${heading('paw-print', '推荐伊莫', summary)}
     ${full ? `<p class="hint">每行是一组岗位，同名伊莫的数量需要相加。${p.haul ? '另留 1 只擅长搬运的伊莫，已计入总数。' : '由水系或土系伊莫兼任搬运。'}性格含对应字母时，该设施工作速度可提高 20%。兼岗冲突按工时较长的设施优先，点击头像查看分工。</p>` : ''}
+    ${full ? prismDirectory() : ''}
     ${full ? farmBoard(simulate(p, fresh(p), GUIDE.crops).farm, false) : ''}<div class="members">${p.members
       .slice(0, full ? undefined : 6)
       .map((_, i) => member(i, full))
@@ -310,6 +311,7 @@ function pet(i) {
       )
       .join('') || '<p>负责环境或供电设施，建议把伊莫锁定到对应设备。</p>'
   }
+  ${prismBackups(i)}
   <button class="ax-link" data-atlas="pet/${m.id}">查看伊莫图谱与配队 ${ic('chevron-right', 14)}</button>
   <p class="hint">同一种伊莫可能分配在多组岗位。优先保证高负荷设施有人工作，再安排空闲时间兼岗。</p>`,
   )
@@ -385,6 +387,8 @@ document.addEventListener('click', (e) => {
       break
     case 'housing':
       return housing()
+    case 'prisms':
+      return showPrisms()
     case 'dispatch':
       return dispatch()
     case 'sim':
