@@ -13,6 +13,7 @@ const { FACILITIES, FACILITY_WATTS_PER_LEVEL, MODULE_MAX_LEVELS, SPECIAL_RECIPES
 
 // Simplified Chinese additions to names.json, following the S2 locale.
 Object.assign(names, {
+  ...require('./season.cjs').itemNames,
   BabyGinger: '仔仔姜',
   FrostpineNeedles: '霜雪松针',
   PineNeedleDye: '松针染剂',
@@ -55,8 +56,6 @@ Object.assign(names, {
   SavoryCrystalJellySalad: '凉拌凉粉',
   SorghumFlatbread: '高粱炊饼',
   SweetAndSavoryMashedPotatoes: '咸甜马铃薯泥',
-  FauxWoodFrame: '仿木骨架',
-  CeramoclastComponent: '陶晶结构件',
   SaltPreservedStarfruit: '盐渍杨桃',
   CoffeeHoney: '咖啡蜜',
 })

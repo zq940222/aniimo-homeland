@@ -25,24 +25,42 @@ function allocation(plan, state) {
     generatorIds: (gen?.staff || []).filter((i) => count(i)).map(id),
   }
 }
+function jarCapacity(rv) {
+  // Community estimates stop at RV 22. Higher levels allow a manual override.
+  return rv < 12 ? 810 + 270 * (Math.max(rv, 5) - 5) : 2430 + 540 * (Math.min(rv, 22) - 11)
+}
 function starYield(seats, config, rv, used = 0) {
   // Keep dedicated residential bonuses separate. Fill field jobs with
   // single-bonus rainbows before taking one with a double bonus.
-  const { pool = 0, dual = 0 } = config
+  seats = rv < 8 ? 0 : Math.max(0, Math.min(seats, config.occupants ?? seats))
+  const { pool = 0, dual = 0, collections = 1 } = config
   const both = Math.min(seats, config.both + Math.max(0, dual - Math.max(0, used - pool)))
   const single = Math.min(seats - both, config.single + Math.max(0, pool - used))
   const normal = seats - both - single
-  const daily = (both * 2.25 + single * 1.5 + normal) * config.base
-  const jar = config.jar || (rv < 12 ? 810 + 270 * (rv - 5) : 2430 + 540 * (Math.min(rv, 22) - 11))
+  const potential = (both * 2.25 + single * 1.5 + normal) * config.base
+  const jar = config.jar || jarCapacity(rv)
+  const daily = Math.min(potential, jar * collections)
   return {
+    seats,
+    potential,
+    collections,
     both,
     single,
     normal,
     daily,
     jar,
     shortage: config.limited ? Math.max(0, used - pool - dual) : 0,
-    fill: daily ? (jar * 24) / daily : Infinity,
+    fill: potential ? (jar * 24) / potential : Infinity,
   }
+}
+// Start empty, collect at equal intervals and once at the end of the simulation.
+function collectedStars(stars, hours) {
+  const interval = 24 / stars.collections
+  const full = Math.floor(hours / interval)
+  return (
+    (full * stars.daily) / stars.collections +
+    Math.min(stars.jar, ((hours - full * interval) * stars.potential) / 24)
+  )
 }
 function residential(grid, config, rv) {
   return starYield(grid.residents, config, rv, grid.farmPrisms)
@@ -122,13 +140,32 @@ function ordinaryFields(base) {
 let choice = 0,
   variants = []
 const preferenceKey = () => 'goal:' + level + ':' + Number(rainbow)
+// RV 23–25 keep the RV 22 layout but add one seat per level. Deduct
+// the extra food from surplus before quoting the sale and the net income.
+function transitionPlan(plan, rv) {
+  const extra = rv - 22
+  const source = plan.lines.find((l) => l.ration && l.sell >= extra * l.ration)
+  const food = extra * source.ration
+  const cost = food * source.price
+  const lines = plan.lines.map((l) =>
+    l !== source
+      ? l
+      : {
+          ...l,
+          food: l.food + food,
+          sell: l.sell - food,
+          sale: l.sale - cost,
+        },
+  )
+  return { ...plan, cap: plan.cap + extra, lines, net: plan.net - cost }
+}
 function selectPlan() {
   const rv = Math.min(22, level)
   variants = level < 2 ? [] : [plans[rv][+rainbow], ...(GUIDE.options[rv]?.[+rainbow] || [])]
+  if (level > 22) variants = variants.map((plan) => transitionPlan(plan, level))
   if (preferGrowers) variants = variants.map(ordinaryFields)
   const saved = storage.get(preferenceKey())
-  const old = storage.get('draft4:' + level + ':' + Number(rainbow))
-  const defaultIndex = old ? 0 : Math.floor((variants.length - 1) / 2)
+  const defaultIndex = Math.floor((variants.length - 1) / 2)
   choice = saved === null ? defaultIndex : Number(saved)
   if (!variants[choice]) choice = 0
   return variants[choice]
@@ -142,6 +179,8 @@ function starConfig() {
     both: get('both', 0),
     single: get('single', 0),
     base: get('base', 120) || 120,
+    occupants: storage.get('star:occupants') ? get('occupants', 0) : null,
+    collections: get('collections', 1) || 1,
     jar: get('jar:' + level, 0),
   }
 }
@@ -160,7 +199,7 @@ function distribution() {
   const gain = extra > 0 ? '+' + num(extra, 1) : num(extra, 1)
   const offset =
     netChange && view !== 'sim'
-      ? `<small>比家园币优先${netChange < 0 ? '少' : '多'} ${short(Math.abs(netChange))} 家园币 / 天，祈愿星 ${gain} / 天</small>`
+      ? `<small>比生产优先${netChange < 0 ? '少' : '多'} ${short(Math.abs(netChange))} 家园币 / 天，祈愿星 ${gain} / 天</small>`
       : ''
   return `<section class="panel split">
  ${heading('house', '生产与住宅', btn('housing', ic('settings-2', 15) + '住宅设置', 'reset'))}
@@ -168,9 +207,11 @@ function distribution() {
    .map((plan, i) => {
      const v = allocation(plan),
        s = residential(v, conf, level)
+     const progress =
+       level < 25 && upgradeProgress(simulate(plan, fresh(plan), GUIDE.crops), level + 1, storage.get)
      const label =
        i === 0
-         ? '家园币优先'
+         ? '生产优先'
          : i === variants.length - 1
            ? '住宅优先'
            : i === Math.floor((variants.length - 1) / 2)
@@ -178,7 +219,7 @@ function distribution() {
              : '住宅 ' + v.residents + ' 只'
      return btn(
        'goal-' + i,
-       `<strong>${label}</strong><span>${img(1010)}${short(plan.net * 24)} 币</span><span>${img(1011)}${num(s.daily, 1)} 星</span><small>生产 ${v.working} · 住宅 ${v.residents}</small>`,
+       `<strong>${label}</strong><span>${img(1010)}${short(plan.net * 24)} 币</span><span>${img(1011)}${num(s.daily, 1)} 星</span><small>生产 ${v.working} · 入住 ${s.seats}${progress ? '<br>升级备料 ' + readyTime(progress.hours) : ''}</small>`,
        choice === i ? 'picked' : '',
        'aria-pressed="' + (choice === i) + '"',
      )
@@ -186,15 +227,16 @@ function distribution() {
    .join('')}</div>
  <div class="alloc"><div><strong>${ic('zap', 16)} ${level < 12 ? '12 级解锁电力' : a.load ? `用电 ${num(a.load)} W / 发电 ${num(a.supply)} W` : '全部由伊莫工作'}</strong>
  <small>生产 ${a.working} 只，含发电 ${a.generators}、搬运 ${p.haul} ${a.load ? ' · 电力效率 ' + num(a.efficiency * 100, 1) + '%' : ''}</small></div>
- <div><strong>${img(1011)}住宅 ${a.residents} 只 · ${num(stars.daily, 1)} 星 / 天</strong>
- <small>双加成 ${stars.both} · 单加成 ${stars.single} · 普通 ${stars.normal}${stars.daily ? ' · 约 ' + num(stars.fill, 1) + ' 小时满瓶' : ''}</small></div>
+ <div><strong>${img(1011)}入住 ${stars.seats} / ${a.residents} 只 · 可收 ${num(stars.daily, 1)} 星 / 天</strong>
+ <small>双加成 ${stars.both} · 单加成 ${stars.single} · 普通 ${stars.normal}${stars.daily ? ' · 约 ' + num(stars.fill, 1) + ' 小时满瓶' : ''}</small>
+ <small>理论日产 ${num(stars.potential, 1)} 星 · ${level > 22 && !conf.jar ? '参考 22 级' : ''}瓶容量 ${num(stars.jar)} · 每天收 ${stars.collections} 次${stars.daily < stars.potential ? '，满瓶损失 ' + num(stars.potential - stars.daily, 1) + ' 星' : ''}</small></div>
  ${btn('dispatch', '查看分工 ' + ic('chevron-right', 15), 'primary')}</div>
- <div class="alloc-note"><small>各档为每日估算，${p.matched ? '假设性格全匹配。' : '未计性格加成。'}${stars.shortage ? `当前专职种植还缺 ${stars.shortage} 只可调配虹光，收益按补齐后估算。` : ''}${current ? '下方人数和星数随模拟更新，上方为预设。' : '住宅名额按全部派满计算。'}</small>${offset}</div></section>`
+ <div class="alloc-note"><small>各档为每日估算，${p.matched ? '假设性格全匹配。' : '未计性格加成。'}${stars.shortage ? `当前专职种植还缺 ${stars.shortage} 只可调配虹光，收益按补齐后估算。` : ''}${current ? '下方人数和星数随模拟更新，上方为预设。' : conf.occupants == null ? '默认住宅派满，可在住宅设置填写实际入住数。' : '入住数受剩余名额限制。'}</small>${offset}</div></section>`
 }
 function housing() {
   const c = starConfig(),
     a = allocation(p, view === 'sim' ? draft : null)
-  const jar = starYield(a.residents, { ...c, jar: 0 }, level).jar
+  const jar = jarCapacity(level)
   const field = (key, title, val, max) =>
     `<label>${title}<input type="number" min="${key === 'base' ? 1 : 0}" max="${max}" required step="1" name="${key}" value="${val}"></label>`
   const shared = (key, title) =>
@@ -202,7 +244,9 @@ function housing() {
   modal(
     img(1011) + '住宅区祈愿星',
     `<form id="housing">
- <p>当前有 ${a.residents} 个住宅名额。仅填住宅专用的加成伊莫。按双加成、单加成、普通的顺序入住。</p>
+ <p>当前有 ${a.residents} 个住宅名额。按双加成、单加成、普通的顺序入住。总数留空按派满估算，填 0 表示无人入住。</p>
+ <label>计划入住总数（含普通）<input type="number" min="0" max="9999" step="1" name="occupants" value="${c.occupants ?? ''}" placeholder="派满"></label>
+ <h3>住宅专用的加成伊莫</h3>
  ${field('both', '闪耀且虹光（×2.25）', c.both, 9999)}
  ${field('single', '仅闪耀或仅虹光（×1.5）', c.single, 9999)}
  <h3>种植与住宅共用的虹光</h3>
@@ -212,8 +256,9 @@ function housing() {
  <p class="hint">两项都留空时，推荐不限虹光数量，未填的虹光不计住宅加成。填任一项后，另一空项按 0 算。填 0 可只用普通伊莫种植。</p>
  <h3>产量与收集瓶</h3>
  ${field('base', '每只基础日产', c.base, 99999)}
- ${field('jar', '本级收集瓶容量（0 为参考值 ' + num(jar) + '）', c.jar, 9999999)}
- <p class="hint">基础日产默认 120，可按游戏面板调整。产量按及时收取计算，满瓶后停止积累。住宅区祈愿星与星落吊床的产物分开计算。</p>
+ ${field('jar', '本级收集瓶容量（0 用' + (level > 22 ? ' 22 级' : '') + '参考值 ' + num(jar) + '）', c.jar, 9999999)}
+ <label>每天收取次数<input type="number" min="1" max="24" required step="1" name="collections" value="${c.collections}"></label>
+ <p class="hint">普通、单加成、双加成每只理论日产分别为 ${num(c.base)}、${num(c.base * 1.5, 2)}、${num(c.base * 2.25, 2)} 星。默认每天收取一次，多次按等间隔估算。满瓶后停止积累，收取后恢复。住宅区祈愿星与星落吊床产出的「星星」分开计算。</p>
  <button type="submit" class="primary">应用到各档方案</button></form>`,
   )
   $('#housing').onsubmit = (e) => {
@@ -328,4 +373,21 @@ function dispatch() {
  ${group(false)}
  <p class="hint">兼岗会在多条产线显示，同一只只占一个名额。伊莫性格含对应字母时，该设施工作速度 +20%。电力模式无性格加成。</p>`,
   )
+}
+
+// Checklist quantities are one-time targets. Steady output remains available
+// for later levels or building upgrades once this target is met.
+function upgradeProgress(run, target, get) {
+  const u = GUIDE.upgrades[target]
+  if (!u) return null
+  const rows = [[0, u.coin], ...u.mats].map(([id, amount]) => {
+    const value = (index, fallback) =>
+      Math.max(0, Math.floor(Number(get(target + '-' + id + '-' + index) ?? fallback) || 0))
+    const gap = Math.max(0, value(0, amount) - value(1, 0))
+    const rate = id ? run.stock[id] || 0 : run.net
+    const hours = !gap ? 0 : rate > 0 ? gap / rate : Infinity
+    return { id, gap, rate, hours }
+  })
+  const hours = Math.max(...rows.map((r) => r.hours))
+  return { rows, hours, limiting: rows.filter((r) => r.hours === hours).map((r) => r.id || 1010) }
 }

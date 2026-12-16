@@ -3,6 +3,7 @@ const D = require('./data'),
   P = require('./planner'),
   fs = require('fs')
 require('./season.cjs')(D)
+require('./season.cjs').progression(D)
 async function go() {
   const bin = Buffer.from(HIGHS_WASM_B64, 'base64')
   P.useSolver(
@@ -36,13 +37,20 @@ async function go() {
         cap: L.cap,
         modules: L.modules,
         haulers: 1,
+        fastRv: rv + 1,
+        keep: {
+          [rv >= 7 ? 150003 : rv >= 5 ? 150002 : 150001]: 24,
+          ...(rv >= 3 ? { [rv >= 9 ? 110007 : rv >= 6 ? 110002 : 110001]: 24 } : {}),
+          ...(rv >= 6 ? { 4001046: 24 } : {}),
+        },
         reserved: Number(key.split('_')[1] || 0),
         facilities: Object.fromEntries(
           Object.keys(L.facilities).map((f) => [f, { count: L.counts[f], level: L.facilities[f] }]),
         ),
       }
     const result = prism ? P.bestCase(D, settings, true) : P.plan(D, settings)
-    console.log(key, result.status, result.coinPerHour)
+    console.log(key, result.status, result.coinPerHour, result.fastRv?.reachable, result.warnings)
+    if (!result.fastRv?.reachable) throw Error(key + ' could not supply the next RV level')
     fs.writeFileSync('../' + key + '.json', JSON.stringify(result))
     const ro = P.roster(P.released(D, false), result, prism)
     fs.writeFileSync('../r' + key + '.json', JSON.stringify(ro))

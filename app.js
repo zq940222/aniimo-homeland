@@ -102,13 +102,33 @@ function climate(zone) {
 }
 const eventSeedNote = `<aside class="event-seed-note">${ic('info', 20)}
   <div><strong>收益未含活动种子成本和产出</strong>请按当期活动自行调整种植安排。</div></aside>`
+function readyTime(h) {
+  if (!h) return '已备齐'
+  if (!Number.isFinite(h)) return '当前无法备齐'
+  return h >= 24 ? '约 ' + num(h / 24, 1) + ' 天' : '约 ' + num(Math.ceil(h * 10) / 10, 1) + ' 小时'
+}
+function stockForecast(run, period) {
+  const progress = upgradeProgress(run, level + 1, storage.get)
+  const supplies = Object.entries(run.kept).map(
+    ([id, n]) => '<span>' + items[id] + ' × ' + num(n * period, 2) + '</span>',
+  )
+  const materials =
+    progress?.rows.slice(1) || [4010173, 4010178].map((id) => ({ id, rate: run.stock[id] || 0 }))
+  return `<div class="reserves">
+    <b>${progress ? '升至 Lv.' + (level + 1) + ' · ' + (progress.hours && isFinite(progress.hours) ? '备齐需' : '') + readyTime(progress.hours) : '满级建材储备'}</b>
+    ${materials.map(({ id, rate, gap }) => `<div>${img(id)}${items[id]} +${num(rate * period, 2)}${gap != null ? '<span>' + (gap ? '缺 ' + num(gap) : '已足够') + '</span>' : ''}</div>`).join('')}
+    ${progress ? `<a href="#upgrade">${progress.hours ? '受限于' + progress.limiting.map((id) => items[id]).join('、') + ' · ' : ''}调整升级库存 →</a>` : ''}
+    <small>${period} 小时自留 · ${supplies.join(' ')}</small>
+  </div>`
+}
 function earning() {
   return `<section class="earn">
     <div class="head"><h2>${ic('coins', 22)}预计收益</h2><div class="period">${[1, 24].map((t) => btn('hours-' + t, t === 1 ? '每小时' : '每天', t === hours ? 'on' : '')).join('')}</div></div>
     <div class="money">${img(1010, 'home-coin')}${num(p.net * hours)} <small>家园币</small></div>
     <div class="balance"><span>销售额 <b>${short((p.net + p.seed) * hours)}</b></span><span>种子支出 <b>−${short(p.seed * hours)}</b></span></div>
+    ${stockForecast(simulate(p, fresh(p), GUIDE.crops), hours)}
     ${eventSeedNote}
-    ${btn('income', '已预留口粮 · 查看收支明细' + ic('chevron-right', 15), 'ledger')}
+    ${btn('income', '查看收支明细' + ic('chevron-right', 15), 'ledger')}
   </section>`
 }
 function playRule(l) {
@@ -158,8 +178,16 @@ function team(full = false) {
 }
 function production() {
   const list = p.lines.filter((l) => !l.crop).sort((a, b) => b.sale - a.sale)
-  const filters = ['全部', '可出售', '仅供生产']
-  const filtered = list.filter((l) => filter === '全部' || (filter === '可出售' ? l.sell > 0 : l.sell === 0))
+  const filters = ['全部', '可出售', '仅供生产', '升级与自留']
+  const filtered = list.filter(
+    (l) =>
+      filter === '全部' ||
+      (filter === '可出售'
+        ? l.sell > 0
+        : filter === '升级与自留'
+          ? !l.price || p.keep[l.id] || l.side
+          : l.sell === 0),
+  )
   return `<section class="panel production">
     ${heading('factory', '生产清单', `<div class="filters">${filters.map((f) => btn('filter-' + f, f, f === filter ? 'on' : '')).join('')}</div>`)}
     <div class="row columns"><span>推荐产物</span><span>生产设施</span><span>用电 / 伊莫</span><span>${hours === 1 ? '每小时' : '每日'}产量</span><span></span></div>
@@ -222,7 +250,7 @@ function render() {
   else
     content =
       (level > 22
-        ? `<div class="notice">Lv. ${level} 预设沿用 22 级产线与人员。设备目录与台数上限按当前等级展示。<a href="#upgrade">查看升级需求 →</a></div>`
+        ? `<div class="notice">Lv. ${level} 沿用 22 级产线，名额、口粮和升级需求按本级计算。<a href="#upgrade">查看升级需求 →</a></div>`
         : '') +
       (view === 'sim'
         ? simView()
@@ -261,12 +289,25 @@ function upgrade() {
       .join('')}</div>
     ${target === 21 || target === 22 ? `<p class="notice">微晶矿板有两种记录。Aniimo Camp 为 ${num(u.mats[1][1])}，Aniimo Wiki 为 ${target === 21 ? '3,720' : '10,580'}。请按游戏面板修改「需要」数量。</p>` : ''}
     ${target >= 23 ? '<p>每个仿木骨架需要 4 个致密木构件，每个陶晶结构件需要 4 块微晶矿板。</p>' : ''}
+    ${p ? '<p class="notice" id="ready"></p>' : ''}
     <div class="bottom">修改自动保存在本机 ${btn('reset', '恢复本级默认值', 'primary')}</div></section>`
 }
 function remaining() {
-  document.querySelectorAll('.stock').forEach((el) => {
+  const ready = $('#ready')
+  const progress = ready && upgradeProgress(simulate(p, fresh(p), GUIDE.crops), level + 1, storage.get)
+  if (progress)
+    ready.textContent =
+      '按当前生产预设，' +
+      (progress.hours
+        ? readyTime(progress.hours) + '备齐，受限于' + progress.limiting.map((id) => items[id]).join('、')
+        : '升级费用和材料已备齐') +
+      '。不含升级施工时间、任务和宜居值。'
+  document.querySelectorAll('.stock').forEach((el, i) => {
     const [need, have] = [...el.querySelectorAll('input')].map((i) => Math.max(0, Math.floor(+i.value || 0)))
-    el.querySelector('output').textContent = need > have ? '还差 ' + num(need - have) : '已备齐'
+    const row = progress?.rows[i]
+    el.querySelector('output').textContent =
+      (need > have ? '还差 ' + num(need - have) : '已备齐') +
+      (row ? ' · 每天 +' + num(row.rate * 24, 2) + (row.gap ? ' · ' + readyTime(row.hours) : '') : '')
   })
 }
 function modal(title, body) {
@@ -278,15 +319,15 @@ function modal(title, body) {
 }
 function detail(i) {
   const l = p.lines[i],
-    links = p.lines.filter((x) => x.ingredients.some(([id]) => id === l.id))
+    links = p.lines.filter((x) => x.ingredients.some(([id]) => id === l.id || id === l.side?.[0]))
   modal(
     img(l.id) + name(l),
     `<div class="desc">${l.facility} Lv.${l.level} 以上 × ${l.qty} ${l.mod ? ' · ' + l.mod : ''}
   <br>${l.zone || l.crop ? climate(l.zone) : ''} ${l.crop ? farmTasks(GUIDE.crops[l.key]) : l.skill === '电力' ? '启用电力模式 · ' + l.watts + ' W / 台' : '能力 · ' + l.skill + ' · 性格 ' + (l.mbti || '不限')}</div>
   ${l.familyName ? '<p class="hint">' + playRule(l) + '</p>' : ''}
-  <h3>单次配方</h3><div class="recipe">${l.ingredients.map(([id, n]) => `<span>${icons[id] ? img(id) : ''}${items[id]} × ${n}</span>`).join(' + ') || '直接采集'} ${ic('arrow-right', 15)} <span>${img(l.id)} ${items[l.id]} × ${l.output}</span></div>
+  <h3>单次配方</h3><div class="recipe">${l.ingredients.map(([id, n]) => `<span>${icons[id] ? img(id) : ''}${items[id]} × ${n}</span>`).join(' + ') || '直接采集'} ${ic('arrow-right', 15)} <span>${img(l.id)} ${items[l.id]} × ${l.output}</span>${l.side ? ' + <span>' + img(l.side[0]) + items[l.side[0]] + ' × ' + l.side[1] + '</span>' : ''}</div>
   <h3>${hours === 1 ? '每小时' : '每日'}产出去向</h3>
-  <p>产出 ${num(l.rate * hours, 1)} · 可售 ${num(l.sell * hours, 1)} · 预留口粮 ${num(l.food * hours, 1)}<br>预计销售额 ${img(1010, 'home-coin')}${num(l.sale * hours)} 家园币</p>
+  <p>产出 ${num(l.rate * hours, 1)} · 可售 ${num(l.sell * hours, 1)} · 预留口粮 ${num(l.food * hours, 1)}${p.keep[l.id] ? ' · 自留目标 ' + num((p.keep[l.id] * hours) / 24, 2) : ''}<br>预计销售额 ${img(1010, 'home-coin')}${num(l.sale * hours)} 家园币</p>
   ${links.length ? '<h3>继续加工</h3>' + links.map((x) => btn('line-' + p.lines.indexOf(x), img(x.id) + name(x) + ic('chevron-right', 15), 'linked')).join('') : ''}
   ${l.staff.length ? '<h3>可参与的岗位</h3>' + l.staff.map((j) => member(j)).join('') : '<p>由发电机供电，设备无需单独安排伊莫。</p>'}`,
   )
@@ -320,7 +361,7 @@ function pet(i) {
 function income() {
   modal(
     '预计收支 · ' + (hours === 1 ? '每小时' : '每天'),
-    `<p>预留加工原料和口粮后，卖出剩余产物。</p>
+    `<p>扣除加工用料、口粮和自留后，仅出售有家园币售价的余量。</p>
     ${p.lines
       .filter((l) => l.sell > 0)
       .sort((a, b) => b.sale - a.sale)
@@ -342,23 +383,25 @@ function income() {
 function help() {
   modal(
     '数据说明',
-    `<h3>方案如何计算</h3><p>按家园币净收入规划，默认设施、模组与地块升至当级上限，作物持续浇水，按满员预留口粮。每台设施固定一个配方，售出剩余物品并扣除种子费。订单、限时活动和升级备料不计入收益。</p>
+    `<h3>方案如何计算</h3><p>先保障升级材料、家园币和日常自留，按备齐下一级所需时间优化，再提高家园币净收入。默认设施、模组与地块升至当级上限，作物持续浇水，按满员预留口粮。每台设施固定一个配方，已解锁的香晶、成长道具和谜立方各按每天自留 24 个规划。林地和矿场的副产物逐级加工，建材留库存。只卖有售价的余量，再扣除种子费。库存影响预计备齐时间，不自动换配方。未计订单、限时活动和建设支出。</p>
   <p>普通方案按最高 3 级能力、无性格加成估算。虹光优先方案按可用最高能力和匹配性格估算，部分岗位仍需普通形态。两者差额包含性格、产线和人员分配变化。能力加成不会缩短固定生长时间。</p>
-  <h3>用电与住宅</h3><p>8 级开放住宅区，12 级开放电力。每档重新规划产线和阵容，实际可用住宅位按总容量扣除工作伊莫、发电和搬运计算。各档是离线求解的候选方案，未穷举所有分配。电力设备最高按 120% 运行，供电不足按比例降速。住宅区需手动放置伊莫，收集瓶容量按社区等级表估算，23–25 级请校准实际容量。</p>
+  <h3>用电与住宅</h3><p>8 级开放住宅区，12 级开放电力。每档重新规划产线和阵容，实际可用住宅位按总容量扣除工作伊莫、发电和搬运计算。各档是离线求解的候选方案。部分求解达到时间限制，采用当时找到的可行方案。电力设备最高按 120% 运行，供电不足按比例降速。住宅区需手动放置伊莫。祈愿星按设置的入住数和收取次数估算，默认住满、每天收一次。收集瓶容量按社区等级表估算，23–25 级请校准实际容量。</p>
   <p>性格字母按设施标注。普通档未计入性格加成，虹光档假定岗位均匹配。兼岗字母相冲时，估算可能偏高，可在模拟器中按推荐性格重算。</p>
   <h3>生产设备与工时</h3>
   <p>设备目录按家园 1–25 级列出放置上限、设备等级与配方。单批时间按一台设备连续工作估算，不含等待、搬运和缺料。详情中的性格开关只用于对比。活动配方需在对应活动期间使用。高等级资料来自 Aniimax S2，未列出新上限的等级沿用上一档台数。</p>
   <h3>适用范围 · 2026.12.16</h3>
-  <p>1 级提供引导，2–22 级按等级分别计算。23–25 级沿用 22 级产线作为过渡，升级清单独立列出。数据基于版本 3846247，补入 S2 的龙舌兰糖浆用水和五项售价调整。珍珠按温暖 +1 满速估算，需自行安排温区。走路、休息、缺料、供电不足和版本差异会影响实收。</p>
+  <p>1 级提供引导，2–22 级按等级分别计算。23–25 级沿用 22 级产线作为过渡，名额和口粮按本级计算。数据基于版本 3846247，补入 S2 的龙舌兰糖浆用水和五项售价调整。珍珠按温暖 +1 满速估算，需自行安排温区。走路、休息、缺料、供电不足和版本差异会影响实收。</p>
   <h3>参考资料</h3>
   <p>${[
     ['汐语沙堡配方及家族限制', 'https://aniimotools.dev/systems/homeland/stations/tidewhisper-sandcastle/'],
     ['花舞风车配方及光照要求', 'https://aniimotools.dev/systems/homeland/stations/floral-windmill/'],
     ['住宅与祈愿星', 'https://gamewith.ai/aniimo/zh-hant/articles/home-building-guide'],
     ['性格与工作效率', 'https://aniimo.lin3.net/tools/personality'],
+    ['房车等级与名额', 'https://aniimoguide.com/homeland/rv-levels'],
     ['收集瓶容量', 'https://www.aniimoverse.com/guides/homeland-priorities'],
     ['官方更新公告', 'https://steamcommunity.com/app/4126040/announcements/?l=schinese'],
     ['Shinumino 生产模型', 'https://github.com/Shinumino/aniimo-homeland-planner'],
+    ['谜立方与成长道具配方', 'https://www.aniimopocket.com/zh-cn/items/recipes/'],
     ['Aniimax S2 配方', 'https://github.com/wunyee/aniimax-emode'],
     ['Aniimo Wiki 中文图鉴', 'https://aniimowiki.dev/zh/homeland/'],
     ['Aniimo Camp 升级资料', 'https://aniimocamp.com/zh-hans/camp/#season-upgrades'],

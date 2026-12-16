@@ -81,8 +81,11 @@ function machineBoard(run) {
 function matchesProduct(recipe, term) {
   return recipe.output.some(([title]) => title.includes(term))
 }
+function machineSearch() {
+  return $('#machine-search').value.trim().replace('煅烧', '锻烧').replace('迷立方', '谜立方')
+}
 function filterMachines() {
-  const term = $('#machine-search').value.trim()
+  const term = machineSearch()
   const list = $('#machine-list')
   for (const card of list.querySelectorAll('.machine-card')) {
     const m = MACHINES[card.dataset.machine]
@@ -116,7 +119,7 @@ function placementRanges(m) {
 function machineCatalog(index) {
   const m = MACHINES[index]
   const lv = machineLevel(m, level)
-  const search = $('#machine-search').value.trim()
+  const search = machineSearch()
   const term = m.name.includes(search) ? '' : search
   const ranges = placementRanges(m)
     .map((a) => {

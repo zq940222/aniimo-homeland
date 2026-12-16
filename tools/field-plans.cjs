@@ -11,6 +11,7 @@ function addWorkers(guide) {
   )
   for (const p of atlas.pets)
     for (const f of p.forms) {
+      if (guide.pets[f.id]) guide.icons[f.id] ??= '../atlas/' + p.art
       if (
         p.preview ||
         guide.pets[f.id] ||

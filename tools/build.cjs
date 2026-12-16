@@ -7,7 +7,10 @@ const root = 'aniimo-homeland-planner-main/'
 const D = read(root + 'data.js'),
   P = read(root + 'planner.js'),
   names = read('names.json')
-require('./season.cjs')(D)
+const season = require('./season.cjs')
+season(D)
+season.progression(D)
+Object.assign(names, season.itemNames)
 const options = {},
   items = {},
   pets = {},
@@ -37,6 +40,8 @@ function generate(rv, prism, suffix = '') {
   const p = read(file)
   // At RV2 the ideal line-up needs a shared hauling job.
   const roster = file === '2p.json' ? P.idealRoster(D, p, true) : read('r' + file)
+  if (!p.fastRv?.reachable || p.fastRv.level !== rv + 1)
+    throw Error(file + ' needs an upgrade plan. Re-run solve.cjs.')
   if (roster.total > D.rvCaps[rv] || roster.uncovered.length || p.status !== 'optimal') throw Error(file)
   const generator = p.power?.level && D.power.generators[p.power.level]
   const supply = generator
@@ -87,6 +92,13 @@ function generate(rv, prism, suffix = '') {
     })
   }
   const staff = (job) => members.flatMap((m, i) => (m.jobIds.includes(job) ? [i] : []))
+  // The generator and the two item machines can use the same Lightning
+  // job key. Only the dedicated, full-time group supplies the grid.
+  const generators = p.power?.generators
+    ? staff(p.power.worker).filter((i) => members[i].jobIds.length === 1)
+    : []
+  if (generators.reduce((n, i) => n + members[i].count, 0) !== (p.power?.generators || 0))
+    throw Error(file + ' has ambiguous generator assignments')
   const limits = P.rvLimits(D, rv)
   const capacity = Object.fromEntries(
     Object.entries(limits.counts)
@@ -109,6 +121,7 @@ function generate(rv, prism, suffix = '') {
         : { 1: '温暖 +1', 2: '炎热 +2', '-1': '凉爽 −1', '-2': '寒冷 −2' }[recipe.temp] || '常温',
       variant: recipe.v === 'Quick' ? '快速' : '',
       yieldCount,
+      side: recipe.out[1],
       cost: seed.amt / seed.per,
       minutes: (recipe.t - recipe.wc) / 60,
       dry: recipe.t / 60,
@@ -143,7 +156,7 @@ function generate(rv, prism, suffix = '') {
     const share = (l.cyclesPerHour * quantity) / volume
     const zone = l.zone ? zones[l.zone.match(/\((.*?)\)/)[1]] : ''
     const jobs = l.cropJobs ? Object.keys(l.cropJobs) : l.kind === 'electric' ? [] : [l.worker]
-    const crew = [...new Set(jobs.flatMap(staff))]
+    const crew = [...new Set(jobs.flatMap(staff))].filter((i) => !generators.includes(i))
     if (
       recipe.fam &&
       (!crew.length ||
@@ -163,7 +176,8 @@ function generate(rv, prism, suffix = '') {
       watts: l.pw || 0,
       effort: round(l.aniimo || 0),
       rates,
-      key: l.recipeId,
+      key: { 4010173: 'faux_wood_frame', 4010178: 'ceramoclast_component' }[l.recipeId] || l.recipeId,
+      side: recipe.out[1],
       familyName: recipe.fam ? zh(D.families[recipe.fam]) : undefined,
       id: item(id),
       facility: zh(l.facility),
@@ -183,6 +197,11 @@ function generate(rv, prism, suffix = '') {
       sale: round((sale?.coin || 0) * share),
       sell: round((sale?.perHour || 0) * share),
       price: D.items[id].p,
+      // For the transition levels, feed extra residents from the same saleable food.
+      ration:
+        rv === 22 && sale?.perHour && p.eaten.some((x) => x.id === id)
+          ? (60 * D.foodPerAniimoPerMin) / D.items[id].f
+          : undefined,
       food: round((p.eaten.find((x) => x.id === id)?.perHour || 0) * share),
     }
   })
@@ -197,7 +216,7 @@ function generate(rv, prism, suffix = '') {
       name: zh('Crackle Generator'),
       count: p.power.generators,
       zone: '供电',
-      staff: staff(p.power.worker),
+      staff: generators,
     })
   return {
     supply,
@@ -206,6 +225,7 @@ function generate(rv, prism, suffix = '') {
     cap: D.rvCaps[rv],
     haul: Math.min(1, D.rvCaps[rv] - roster.total),
     members: members.map(({ jobIds, loads, ...m }) => ({ ...m, jobs: [...new Set(jobIds.map(jobName))] })),
+    keep: p.inputs.keep,
     net: round(p.coinPerHour),
     seed: round(p.bought.reduce((s, x) => s + x.coin, 0)),
     lines,
@@ -213,8 +233,8 @@ function generate(rv, prism, suffix = '') {
   }
 }
 const upgrades = {}
-for (let i = 2; i <= 22; i++) {
-  plans[i] = [generate(i, false), generate(i, true)]
+for (let i = 2; i <= 23; i++) {
+  if (i <= 22) plans[i] = [generate(i, false), generate(i, true)]
   const { coin, mats, secs } = D.rvLevels[i]
   upgrades[i] = { coin, mats: mats.map(([id, n]) => [item(id), n]), secs }
 }
@@ -242,17 +262,7 @@ items[1010] = '家园币'
 assets[1010] = 'item'
 items[1011] = '祈愿星'
 assets[1011] = 'item'
-for (const [id, title] of [
-  [4010173, '仿木骨架'],
-  [4010178, '陶晶结构件'],
-]) {
-  items[id] = title
-  assets[id] = 'item'
-}
-upgrades[21].mats[1][1] = 460
-upgrades[22].mats[1][1] = 1320
 for (const [i, coin, wood, ore] of [
-  [23, 98830000, 370, 390],
   [24, 125750000, 690, 460],
   [25, 152970000, 830, 520],
 ]) {
@@ -271,6 +281,11 @@ for (const [id, kind] of Object.entries(assets)) {
   const candidates = [base + '.webp', root + 'icons/' + kind + '_' + id + '.png']
   if (kind === 'aniimo' && id.endsWith('00')) candidates.unshift(base.slice(0, -2) + '.webp')
   const file = candidates.find((n) => fs.existsSync(path.join(src, n)))
+  if (!file && kind === 'aniimo') continue // Use the atlas fallback in field-plans.
+  if (!file && ['110001', '150002'].includes(id)) {
+    icons[id] = id + '.svg'
+    continue
+  }
   if (!file) throw Error('Missing ' + base)
   icons[id] = id + path.extname(file)
   fs.copyFileSync(path.join(src, file), 'assets/icons/' + icons[id])

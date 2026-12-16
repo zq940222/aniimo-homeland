@@ -2550,10 +2550,12 @@ dialog:has(.machine-book) {
   .machine-card .editrow img {
     display: none;
   }
-  .machine-tools label,
+  .machine-tools label {
+    flex: 1 1 145px;
+  }
   .machine-tools input {
     flex: 1;
-    min-width: 105px;
+    min-width: 0;
   }
   .batch-row > div > b {
     width: 88px;
@@ -2617,4 +2619,49 @@ dialog:has(.machine-book) {
 .prism-tier .face .prism {
   width: 13px;
   height: 13px;
+}
+
+.reserves {
+  grid-column: 1 / -1;
+  display: grid;
+  gap: 6px;
+  padding-top: 12px;
+  border-top: 1px solid #ffffff38;
+  font-size: 14px;
+  line-height: 1.45;
+}
+.reserves div {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.reserves img {
+  width: 24px;
+  height: 24px;
+}
+.reserves div span {
+  margin-left: auto;
+}
+.reserves small,
+.reserves span {
+  color: #d2f5df;
+  font-size: 13px;
+}
+.reserves a {
+  color: #ffedba;
+}
+.production .head {
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.alloc small {
+  display: block;
+}
+.reserves small span {
+  white-space: nowrap;
+}
+@media (min-width: 1181px) {
+  .tiers:has(button:nth-child(6)) button {
+    grid-template-columns: 1fr;
+  }
 }

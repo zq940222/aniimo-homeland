@@ -42,8 +42,13 @@ function optimizeFarm(highs, input) {
   // two quarters, a double adds five. Allocate shared single rainbows first.
   const { pool, dual, limited, both, single, enabled } = housing
   if (limited && prisms.length) rules.push(sum(prisms) + ' <= ' + (pool + dual))
-  if (enabled) {
-    rules.push(sum(counts) + ' + ds + ss <= ' + cap)
+  const stars = enabled && mode !== 'time'
+  if (stars) {
+    // A partially filled home and a full jar both limit the value of a free slot.
+    rules.push(sum(counts) + ' + residents <= ' + cap)
+    rules.push('residents <= ' + (housing.occupants ?? cap), 'ds + ss - residents <= 0')
+    rules.push('collected - 4 residents - 5 ds - 2 ss <= 0')
+    rules.push('collected <= ' + Math.ceil((4 * housing.jar * (housing.collections || 1)) / housing.base))
     rules.push('ds <= ' + (both + dual), 'ss <= ' + (single + pool))
     if (limited && prisms.length) {
       rules.push(sum(prisms) + ' + ds <= ' + (pool + dual + both))
@@ -65,9 +70,9 @@ function optimizeFarm(highs, input) {
   // A quarter of a star multiplier dominates all tie-breakers combined.
   const starMode = mode !== 'time'
   const priority = counts.map(
-    (n) => (starMode ? 400000 : 10000) + (prisms.includes(n) ? (starMode ? 1000 : 0.0001) : 0) + ' ' + n,
+    (n) => (stars ? 1 : 10000) + (prisms.includes(n) ? (starMode ? 3000 : 0.0001) : 0) + ' ' + n,
   )
-  const objective = sum([...priority, ...work]) + (enabled && starMode ? ' - 500000 ds - 200000 ss' : '')
+  const objective = sum([...priority, ...work]) + (stars ? ' - 200000 collected' : '')
   let result = solve(objective, 'coverage = 1')
   if (result.Status === 'Infeasible') {
     const max = solve('- coverage', 'coverage <= 1')

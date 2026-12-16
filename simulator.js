@@ -121,6 +121,8 @@ function simulate(plan, draft, library) {
   const grid = allocation(plan, draft)
   const stock = {},
     prices = {},
+    byproducts = {},
+    kept = {},
     shortfalls = [],
     outputs = [],
     counts = {},
@@ -129,6 +131,12 @@ function simulate(plan, draft, library) {
   const add = (id, n, price) => {
     stock[id] = (stock[id] || 0) + n
     prices[id] = price || 0
+  }
+  const addSide = (side, batches) => {
+    if (!side) return
+    const [id, n] = side
+    add(id, n * batches)
+    byproducts[id] = (byproducts[id] || 0) + n * batches
   }
   const factor = (indices, line) => {
     if (!indices.length) return 1
@@ -178,12 +186,20 @@ function simulate(plan, draft, library) {
   for (const { c, rate: potential } of growing) {
     const rate = farm.blocked.has(c.key) ? 0 : potential * farm.ratio
     add(c.id, rate, c.price)
+    addSide(c.side, rate / c.yieldCount)
     seed += (rate / c.yieldCount) * c.cost
     outputs.push({ id: c.id, key: c.key, rate })
   }
-  const pending = plan.lines.map((l, i) => ({ ...l, i })).filter((l) => !l.crop)
+  // Prioritize personal supplies over competing uses of their ingredients.
+  for (const id of Object.keys(plan.keep)) kept[id] = 0
+  const pending = plan.lines
+    .map((l, i) => ({ ...l, i }))
+    .filter((l) => !l.crop)
+    .sort((a, b) => Number(!!plan.keep[b.id]) - Number(!!plan.keep[a.id]))
   while (pending.length) {
-    const k = pending.findIndex((l) => !l.ingredients.some(([id]) => pending.some((a) => a.id === id)))
+    const k = pending.findIndex(
+      (l) => !l.ingredients.some(([id]) => pending.some((a) => a.id === id || a.side?.[0] === id)),
+    )
     if (k === -1) throw Error('配方出现循环')
     const [l] = pending.splice(k, 1)
     const workforce = l.skill === '电力' ? grid.ratio : factor(l.staff, l)
@@ -196,7 +212,10 @@ function simulate(plan, draft, library) {
       rate = Math.min(rate, possible)
     }
     for (const [id, n] of l.ingredients) stock[id] = Math.max(0, (stock[id] || 0) - (rate * n) / l.output)
-    add(l.id, rate, l.price)
+    const reserve = Math.min(rate, (plan.keep[l.id] || 0) / 24 - (kept[l.id] || 0))
+    if (reserve) kept[l.id] += reserve
+    add(l.id, rate - reserve, l.price)
+    addSide(l.side, rate / l.output)
     outputs.push({ id: l.id, i: l.i, rate })
   }
   for (const l of plan.lines)
@@ -206,10 +225,10 @@ function simulate(plan, draft, library) {
     }
   const sales = Object.entries(stock)
     .map(([id, n]) => ({ id, n, coin: n * prices[id] }))
-    .filter((a) => a.n > 0.001)
+    .filter((a) => a.n > 0.001 && a.coin > 0)
     .sort((a, b) => b.coin - a.coin)
   const net = Object.entries(stock).reduce((s, [id, n]) => s + n * (prices[id] || 0), 0) - seed
-  return { net, grid, farm, seed, shortfalls, outputs, counts, warnings, sales }
+  return { net, grid, farm, seed, shortfalls, outputs, counts, warnings, sales, stock, byproducts, kept }
 }
 
 // The base member indices are referenced by machines, power and climate.
@@ -278,7 +297,15 @@ function farmInput(plan, run, config, rv, mode) {
           jobs.every(({ skill }) => (other.skills[skill] || 0) >= (c.skills[skill] || 0)),
       ),
   )
-  return { jobs, fixed, candidates, cap, carry, housing: { ...config, enabled: rv >= 8 }, mode }
+  return {
+    jobs,
+    fixed,
+    candidates,
+    cap,
+    carry,
+    housing: { ...config, enabled: rv >= 8, jar: config.jar || jarCapacity(rv) },
+    mode,
+  }
 }
 
 let draft,
@@ -286,7 +313,7 @@ let draft,
   brush = [0, 0],
   lastDraft
 const simKey = () =>
-  (preferGrowers ? 'farm5:' : 'draft4:') + level + ':' + Number(rainbow) + (choice ? ':' + choice : '')
+  (preferGrowers ? 'farm6:' : 'draft6:') + level + ':' + Number(rainbow) + (choice ? ':' + choice : '')
 function simView() {
   const data = fresh(p)
   try {
@@ -482,7 +509,7 @@ function compareFarms() {
  <div class="mix-roster">${assigned.map((w) => `<div>${face(w.id)}<span><b>${pets[w.id].name} · ${pets[w.id].form} × ${w.count}</b><small>${duties(w)}</small></span></div>`).join('')}</div>
  ${mixed.length ? `<p>兼岗协助 · ${mixed.map((w) => pets[w.id].name + ' × ' + w.count + '（' + duties(w) + '）').join('、')}</p>` : ''}
  <div class="mix-income"><span>${img(1010)}日净收入 ${short(trial.net * 24)}<small>较当前 ${delta(net)} 币</small></span>
- ${level >= 8 ? `<span>${img(1011)}住宅 ${grid.residents} 只 · ${num(stars.daily, 1)} 星<small>较当前 ${delta(stars.daily - prior.daily, 1)} 星 / 天</small></span>` : ''}</div>
+ ${level >= 8 ? `<span>${img(1011)}入住 ${stars.seats} 只 · ${num(stars.daily, 1)} 星<small>较当前 ${delta(stars.daily - prior.daily, 1)} 星 / 天</small></span>` : ''}</div>
  ${level >= 8 ? `<p>${conf.limited ? `共用虹光 ${conf.pool + conf.dual} 只。${loss ? '同等住宅名额下，派去种地少产 ' + num(loss, 1) + ' 星 / 天。' : '这套分工不损失住宅加成。'}` : '未填共用虹光数量，暂不限虹光，不计其住宅加成。可在住宅设置中填写。'}</p>` : ''}
  ${net < -0.5 ? '<p class="farm-warn">模拟净收入下降，请先核对种子支出和加工余量。</p>' : ''}
  <div class="farm-actions">${unchanged ? '<strong>当前模拟已采用</strong>' : simButton('farmApply', '应用到模拟器', `data-index="${index}"`, 'primary')}
@@ -673,6 +700,9 @@ function paintSim() {
             ' W',
         ]
       : []),
+    ...Object.entries(r.kept)
+      .filter(([id, n]) => n < p.keep[id] / 24 - 1e-6)
+      .map(([id, n]) => items[id] + ' 自留不足，缺 ' + num((p.keep[id] / 24 - n) * h, 2)),
     ...r.shortfalls.map((a) => `${items[a.for]} 缺 ${items[a.id]} × ${num(a.qty * h, 1)}`),
     ...r.warnings.map((w) =>
       w.pet
@@ -686,7 +716,8 @@ function paintSim() {
   <div class="head"><h2>${ic('coins', 21)}模拟净收入</h2><div class="period">${[1, 8, 24].map((t) => simButton('time', t + 'h', 'data-index="' + t + '"', h === t ? 'on' : '')).join('')}</div></div>
   <div class="money">${img(1010, 'home-coin')}${num(r.net * h)} <small>家园币</small></div>
   <div class="balance"><span>对比推荐<b>${diff > 0 ? '+' : ''}${num(diff)}</b></span><span>种子支出<b>${short(r.seed * h)}</b></span></div>
-  ${level >= 8 ? `<div class="starline">${img(1011)}住宅 ${r.grid.residents} 只 · ${h} 小时约 ${num((stars.daily * h) / 24, 1)} 星</div>` : ''}
+  ${level >= 8 ? `<div class="starline">${img(1011)}入住 ${stars.seats} 只 · ${h} 小时可收 ${num(collectedStars(stars, h), 1)} 星</div>` : ''}
+  ${stockForecast(r, h)}
   ${eventSeedNote}
   ${simButton('results', '查看产量和销售明细 ' + ic('chevron-right', 16), '', 'ledger')}</div>
   <section class="panel">${heading('clipboard-list', '生产检查')}
@@ -778,6 +809,16 @@ function simAction(action, b) {
       break
     case 'results': {
       const r = simulate(p, draft, GUIDE.crops)
+      const inventoryTable = (stock) =>
+        table(
+          Object.entries(stock).map(([id, rate]) => ({ id, rate })),
+          'rate',
+        )
+      const materials = Object.fromEntries(
+        Object.entries(r.stock).filter(
+          ([id, n]) => n > 1e-6 && (+id === 4001064 || +id === 4001065 || (+id >= 4010169 && +id <= 4010178)),
+        ),
+      )
       const table = (list, key) =>
         list
           .map(
@@ -789,6 +830,12 @@ function simAction(action, b) {
         draft.duration + ' 小时模拟明细',
         '<h3>净余可售</h3>' +
           (table(r.sales, 'n') || '<p>暂无剩余物品</p>') +
+          '<h3>自留道具与香晶</h3>' +
+          inventoryTable(r.kept) +
+          '<h3>林地和矿场副产物（加工前）</h3>' +
+          inventoryTable(r.byproducts) +
+          '<h3>建材净入库（扣除继续加工）</h3>' +
+          (inventoryTable(materials) || '<p>暂无建材入库</p>') +
           '<h3>各产线总产量</h3>' +
           table(r.outputs, 'rate'),
       )
@@ -796,7 +843,7 @@ function simAction(action, b) {
     case 'math':
       return modal(
         '模拟规则',
-        '<p>按推荐方案稳定运行时的平均产量推算。种植区格子表示地块数量，不模拟真实距离或覆盖范围。默认沿用原配套设施，换种时假设已有同档环境可以覆盖新地块。光照和温度不足时会提示。</p><p>同一作物分布在多个温区时，按推荐比例估算。设备按推荐的单台平均产量线性缩放。加工岗位按能力等级对应的工作速度和人数折算，环境岗位按人数折算，种植组按每小时实际作物轮次和工序分配时间，先留出原方案中的非种植工时。每道工序预估走动半分钟，自动浇水按两次算。缺少必要能力的作物停产，其余作物按共同可完成比例估算。按在岗发电量和实际用电折算电力效率，增加设备假设其他岗位和搬运能力足够，不模拟实际寻路。</p><p>选择按推荐或实际性格时，每组按一种性格计算。推荐字母随在用设备的估计工时调整，冲突时优先匹配工时较长的一项。电力、种植、环境和发电不计性格加成。</p><p>模拟从零库存开始，按原料依赖先后加工，同一原料优先供应列表靠前且可开工的产线。按推荐数量留出口粮，缺少时假设外部补充。剩余物品全部出售，再扣除种子成本。小数为时均值折算。</p>',
+        '<p>按推荐方案稳定运行时的平均产量推算。种植区格子表示地块数量，不模拟真实距离或覆盖范围。默认沿用原配套设施，换种时假设已有同档环境可以覆盖新地块。光照和温度不足时会提示。</p><p>同一作物分布在多个温区时，按推荐比例估算。设备按推荐的单台平均产量线性缩放。加工岗位按能力等级对应的工作速度和人数折算，环境岗位按人数折算，种植组按每小时实际作物轮次和工序分配时间，先留出原方案中的非种植工时。每道工序预估走动半分钟，自动浇水按两次算。缺少必要能力的作物停产，其余作物按共同可完成比例估算。按在岗发电量和实际用电折算电力效率，增加设备假设其他岗位和搬运能力足够，不模拟实际寻路。</p><p>选择按推荐或实际性格时，每组按一种性格计算。推荐字母随在用设备的估计工时调整，冲突时优先匹配工时较长的一项。电力、种植、环境和发电不计性格加成。</p><p>模拟从零库存开始，按原料依赖先后加工，同一原料优先供应列表靠前且可开工的产线。按推荐数量留出口粮，缺少时假设外部补充。林地副产木块、矿场副产矿砂按实际批次入账，逐级加工为建材。香晶、成长道具和谜立方优先自留，每天各 24 个。仅出售有售价的余量，再扣除种子成本。祈愿星按空瓶开始、等间隔收取并在结束时清瓶估算。小数为时均值折算。</p>',
       )
   }
   paintSim()
