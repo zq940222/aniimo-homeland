@@ -100,11 +100,13 @@ function climate(zone) {
   let type = !zone ? 'leaf' : zone === '光照' ? 'sun' : zone.includes('−') ? 'snowflake' : 'flame'
   return `<span class="${type}">${ic(type, 14)} ${zone || '常温'}</span>`
 }
+const eventSeedNote = '<small class="event-seed-note">收益未计入活动种子的成本和产出。请根据当期活动自行调整种植安排。</small>'
 function earning() {
   return `<section class="earn">
     <div class="head"><h2>${ic('coins', 22)}预计收益</h2><div class="period">${[1, 24].map((t) => btn('hours-' + t, t === 1 ? '每小时' : '每天', t === hours ? 'on' : '')).join('')}</div></div>
     <div class="money">${img(1010, 'home-coin')}${num(p.net * hours)} <small>家园币</small></div>
     <div class="balance"><span>销售额 <b>${short((p.net + p.seed) * hours)}</b></span><span>种子支出 <b>−${short(p.seed * hours)}</b></span></div>
+    ${eventSeedNote}
     ${btn('income', '已预留口粮 · 查看收支明细' + ic('chevron-right', 15), 'ledger')}
   </section>`
 }

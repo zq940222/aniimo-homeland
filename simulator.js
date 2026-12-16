@@ -602,7 +602,7 @@ function farmBoard(farm, live) {
 
 function rows(r) {
   if (sub === 'plots')
-    return `<p class="hint">选中作物后点击地块换种。再次点击同种作物可清空地块。</p>
+    return `<p class="hint">选中作物后点击地块换种，再次点击可清空。可在模拟器中留出空地，供游戏内种植当期活动作物。</p>
     <label class="water"><input type="checkbox" id="water" ${draft.water ? 'checked' : ''}> 自动浇水</label>${plots(0, r)}${plots(1, r)}${farmBoard(r.farm, true)}`
   if (sub === 'machines') return machineBoard(r)
   return (
@@ -684,6 +684,7 @@ function paintSim() {
   <div class="money">${img(1010, 'home-coin')}${num(r.net * h)} <small>家园币</small></div>
   <div class="balance"><span>对比推荐<b>${diff > 0 ? '+' : ''}${num(diff)}</b></span><span>种子支出<b>${short(r.seed * h)}</b></span></div>
   ${level >= 8 ? `<div class="starline">${img(1011)}住宅 ${r.grid.residents} 只 · ${h} 小时约 ${num((stars.daily * h) / 24, 1)} 星</div>` : ''}
+  ${eventSeedNote}
   ${simButton('results', '查看产量和销售明细 ' + ic('chevron-right', 16), '', 'ledger')}</div>
   <section class="panel">${heading('clipboard-list', '生产检查')}
   ${level >= 12 ? `<div class="checks"><span>用电 / 供电</span><b>${num(r.grid.load)} / ${num(r.grid.supply)} W</b></div>` : ''}

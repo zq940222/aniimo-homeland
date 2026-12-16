@@ -384,6 +384,11 @@ i:not(.prism) {
   justify-content: space-between;
   gap: 18px;
 }
+.event-seed-note {
+  grid-column: 1 / -1;
+  color: #e0f5eb;
+  line-height: 1.6;
+}
 .earn:before {
   content: '';
   width: 220px;
