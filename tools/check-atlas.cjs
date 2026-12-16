@@ -105,8 +105,9 @@ console.log('Form-specific active skills, ultimates, trait notes and otter condi
 
 const modes = ['摸蛋模式', '抢蛋模式', '全息训练', '全息协战', '野外挑战']
 assert.equal(new Set(battles.map((g) => g.title)).size, battles.length)
-const rules = vm.runInContext('BATTLE.modes', ctx)
+const { modes: rules, support, linkedRefs } = vm.runInContext('BATTLE', ctx)
 for (const mode of modes) {
+  assert.equal(!!rules[mode].linked, ['摸蛋模式', '抢蛋模式', '全息协战'].includes(mode))
   assert.ok(rules[mode].rule && rules[mode].refs.length)
   assert.ok(
     battles.some((g) => g.mode === mode && g.kind === '攻略原队'),
@@ -116,10 +117,10 @@ for (const mode of modes) {
 for (const g of battles) {
   assert(modes.includes(g.mode) && g.plan.length && g.adjust && g.refs.length, g.title)
   assert.match(g.date, /^\d{2}\.\d{2}$/)
-  for (const [name, url] of [...g.refs, ...rules[g.mode].refs, ...(g.videos || [])])
+  for (const [name, url] of [...g.refs, ...rules[g.mode].refs, ...linkedRefs, ...(g.videos || [])])
     assert(name && new URL(url).protocol === 'https:')
-  if (g.kind === '核心思路') assert(g.squad.length > 0 && g.squad.length < 4 && g.fill && g.videos?.length)
-  else assert.equal(g.squad.length, 4, g.title)
+  if (g.kind === '本站补全') assert(g.basis && g.videos?.length, g.title)
+  assert.equal(g.squad.length, 4, g.title)
   if (g.reserve.length) assert.equal(g.mode, '全息训练')
   const members = [...g.squad, ...g.reserve]
   assert.equal(new Set(members.map((s) => s.pet.name)).size, members.length)
@@ -134,7 +135,16 @@ for (const g of battles) {
       skills.every((s) => f.moves.includes(s) && s !== f.ult),
       pet.name + ' ' + skills,
     )
-    if (i > 0 && ['摸蛋模式', '抢蛋模式', '全息协战'].includes(g.mode)) assert(skills.length <= 1, g.title)
+    if (rules[g.mode].linked) {
+      assert(item && g.basis, g.title + ' ' + pet.name)
+      if (i === 0) {
+        assert.equal(new Set(skills).size, 2, g.title)
+        assert(f.ult && f.moves.includes(f.ult), pet.name)
+      } else {
+        const [core, usage] = support[pet.name]
+        assert(usage && skills.length === 1 && skills[0] === core, g.title + ' ' + pet.name)
+      }
+    }
   })
 }
 console.log(battles.length, 'battle guides validated across', modes.length, 'modes')

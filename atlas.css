@@ -647,15 +647,60 @@
   margin-left: auto;
   font-size: 12px;
 }
-.ax-partial {
-  padding: 5px;
-  display: grid;
-  place-items: center;
-  border-radius: 13px;
-  background: #faf8ef;
-  color: #786139;
-  font-size: 14px;
-  line-height: 1.8;
+.ax-suggested {
+  background: #fff2d3;
+  border-radius: 6px;
+  padding: 2px 6px;
+  color: #825b17;
+}
+.ax-lineup {
+  padding: 12px 0;
+  border-top: 1px solid var(--edge);
+}
+.ax-lineup > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+.ax-lineup b {
+  color: var(--green);
+  font-size: 13px;
+  min-width: 40px;
+}
+.ax-lineup .ax-link:last-child {
+  margin-left: auto;
+  background: #fbf6ea;
+  color: #765323;
+}
+.ax-moves,
+.ax-lineup small {
+  margin-top: 5px;
+  font-size: 13px;
+  color: var(--muted);
+  line-height: 1.55;
+}
+.ax-moves strong {
+  color: var(--ink);
+  font-size: 15px;
+}
+.ax-lineup small {
+  display: block;
+  margin-top: 2px;
+}
+@media (max-width: 480px) {
+  .ax-lineup .ax-link {
+    padding: 3px 5px;
+    font-size: 13px;
+    gap: 3px;
+  }
+  .ax-lineup .ax-link img {
+    width: 23px;
+    height: 23px;
+  }
+  .ax-lineup > div {
+    gap: 4px;
+  }
 }
 #ax-mode-info .ax-refs {
   margin-top: 6px;

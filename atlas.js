@@ -784,7 +784,7 @@ const Atlas = (() => {
     攻略原队: '资料列出了这套阵容，操作与技能提示结合图谱整理。',
     跨场景参考: '四名成员有出处，本站按场景选择，未核实该场景的通关记录。',
     候选组合: '原攻略列出多名候选，本站从中选出一组，其他人选见下方。',
-    核心思路: '只列公开资料能确认的核心或备选。补位与操作是本站建议。',
+    本站补全: '资料只确认部分成员，其余由本站补齐。',
   }
   function battleMember([name, job, skills = [], item, form]) {
     const pet = pets.find((p) => p.name === name)
@@ -829,6 +829,14 @@ const Atlas = (() => {
           `<label><input name="mode" type="radio" value="${i ? name : ''}" ${i ? '' : 'checked'}><span>${name}</span></label>`,
       )
       .join('')}</div>`
+  function linkedMember({ pet, f, job, skills, item }, i) {
+    const title = i ? '支援 ' + i : '主战'
+    const note = i ? BATTLE.support[pet.name][1] : '终结技 · ' + f.ult
+    return `<section class="ax-lineup">
+      <div><b>${title}</b>${petLink(pet, f)}${itemLink(item)}</div>
+      <div class="ax-moves">${i ? job : '主战技能'}<strong>${skills.join(' ＋ ')}</strong></div>
+      <small>${note}</small></section>`
+  }
   function battleCard(g) {
     const portraits = g.squad
       .map(
@@ -839,8 +847,8 @@ const Atlas = (() => {
     return button(
       'battle/' + g.index,
       `<strong>${tag(g.mode)}${g.title}${ic('chevron-right')}</strong>
-      <span class="ax-scene"><b class="ax-proof">${g.kind}</b> ${g.scene}<small>资料 ${g.date}</small></span>
-      <span class="ax-squad">${portraits}${g.kind === '核心思路' ? `<span class="ax-partial" style="grid-column:${g.squad.length + 1}/-1">本站补位建议<br>${g.fill}</span>` : ''}</span>
+      <span class="ax-scene"><b class="ax-proof${g.kind === '本站补全' ? ' ax-suggested' : ''}">${g.kind}</b> ${g.scene}<small>资料 ${g.date}</small></span>
+      <span class="ax-squad">${portraits}</span>
       ${g.reserve.length ? '<span class="ax-bench">第五位 · ' + g.reserve[0].pet.name + ' / ' + g.reserve[0].job + '</span>' : ''}
       <span>${g.tip}</span>`,
       'ax-card ax-battle',
@@ -855,14 +863,15 @@ const Atlas = (() => {
       g.title,
       `<div class="ax-detail ax-guide">
       <div class="ax-scene">${tag(g.mode)}${g.scene} · ${g.kind} · 2026.${g.date}</div>
-      <p>${g.tip}</p><p class="hint">${mode.rule}</p>
-      <h3>${g.kind === '核心思路' ? '已知成员' : '阵容分工'}与关键技能</h3>
-      ${g.squad.map(member).join('')}
+      <p>${g.tip}</p><p class="hint">${g.basis || mode.rule}</p>
+      <h3>${mode.linked ? '主战与三只支援 · 技能和携带物' : '阵容分工与关键技能'}</h3>
+      ${g.squad.map(mode.linked ? linkedMember : member).join('')}
       ${g.reserve.length ? '<h3>第五位 · 按波次替换</h3>' + g.reserve.map(member).join('') : ''}
       <h3>实战顺序</h3><ol>${g.plan.map((step) => '<li>' + step + '</li>').join('')}</ol>
       <h3>调整与限制</h3><p>${g.adjust}</p>
+      ${mode.linked ? '<p class="hint">' + mode.rule + '</p>' : ''}
       ${mode.note && !g.pvp ? '<p class="ax-notice">' + mode.note + '</p>' : ''}
-      <h3>攻略与规则</h3><p class="hint">${evidence[g.kind]} 未注明形态时优先关联基础形态。本站未在游戏内实测。</p>${links([...new Set([...g.refs, ...mode.refs])])}
+      <h3>攻略与规则</h3><p class="hint">${mode.linked ? '支援只使用核心技能。图谱内的通用技能和携带物建议另列。' : evidence[g.kind]} 未注明形态时优先关联基础形态。本站未在游戏内实测。</p>${links([...new Set([...g.refs, ...mode.refs, ...(mode.linked ? BATTLE.linkedRefs : [])])])}
       ${g.videos ? '<h3>博主视频</h3><p class="hint">仅核对公开标题与简介，配装和补位请对照原视频。</p>' + links(g.videos) : ''}
       </div>`,
     )
@@ -940,9 +949,10 @@ const Atlas = (() => {
  ${
    members.length
      ? `<h3>推荐携带</h3><div class="ax-tags">${members.map((f) => petLink(owner.get(f), f)).join('')}</div>
- ${guideLinks((s) => s.item === name)}<h3>通用资料</h3><div class="ax-tags">${related.map(teamLink).join('')}</div>`
+ <h3>通用资料</h3><div class="ax-tags">${related.map(teamLink).join('')}</div>`
      : ''
  }
+ ${guideLinks((s) => s.item === name)}
  ${g.builds.length ? `<details><summary>图鉴配装参考 · ${g.builds.length} 种伊莫</summary><div class="ax-tags">${g.builds.map((key) => petLink(pets.find((p) => p.key === key))).join('')}</div></details>` : ''}
  </div>`,
     )
@@ -1123,7 +1133,7 @@ const Atlas = (() => {
       const info = modes[mode]
       $('#ax-mode-info').innerHTML = info
         ? info.rule + (info.video ? links([info.video]) : '')
-        : '按玩法选队，日期为攻略或关卡时间。「攻略原队」有完整名单，「核心思路」只列已知成员。往期方案请核对当前区服和关卡。'
+        : '按玩法选队，日期为攻略或关卡时间。「攻略原队」有完整名单，「本站补全」的支援包含本站建议。往期方案请核对当前区服和关卡。'
       battles.forEach((g) => {
         if (
           (mode && g.mode !== mode) ||
@@ -1137,11 +1147,14 @@ const Atlas = (() => {
             g.pvp ? '' : modes[g.mode].note,
             g.title,
             g.kind,
+            g.basis,
             g.scene,
+            modes[g.mode].linked ? '主战 支援 核心技能 ' + g.squad[0].f.ult : '',
             g.tip,
             ...g.plan,
             g.adjust,
-            ...members(g).flatMap(({ pet, f, job, skills, item }) => [
+            ...members(g).flatMap(({ pet, f, job, skills, item }, i) => [
+              modes[g.mode].linked ? (i ? '支援' : '主战') + pet.name : '',
               pet.name,
               f.form + pet.name,
               job,
