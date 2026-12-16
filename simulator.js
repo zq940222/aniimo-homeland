@@ -381,7 +381,7 @@ function picker(j) {
   modal(
     '选择' + fields[j] + '作物',
     `<p class="hint">选择后点地块换种，或按「铺满」替换该区全部地块。</p><div class="palette">
-  ${simButton('plant', '＋ 留空', `data-index="${j}" data-key="0"`)}
+  ${simButton('plant', '<span>＋ 留空<small>可预留活动地块</small></span>', `data-index="${j}" data-key="0"`, 'reserve-plot')}
   ${list.map((c) => simButton('plant', img(c.id) + `<span>${name(c)}<small>${c.zone} · ${c.yieldCount} 个 / ${num(c.minutes, 1)} 分钟</small><small>${farmTasks(c, draft.water)}</small></span>`, `data-index="${j}" data-key="${c.key}"`, brush[j] === c.key ? 'selected' : '')).join('')}</div>`,
   )
 }
@@ -602,7 +602,9 @@ function farmBoard(farm, live) {
 
 function rows(r) {
   if (sub === 'plots')
-    return `<p class="hint">选中作物后点击地块换种，再次点击可清空。可在模拟器中留出空地，供游戏内种植当期活动作物。</p>
+    return `<aside class="event-seed-note">${ic('sprout', 21)}
+    <div><strong>为活动种子预留地块</strong>活动作物暂不支持模拟。在作物列表中选「＋ 留空」，再点击要预留的地块。</div></aside>
+    <p class="hint">选中作物后点击地块换种，再次点击可清空。</p>
     <label class="water"><input type="checkbox" id="water" ${draft.water ? 'checked' : ''}> 自动浇水</label>${plots(0, r)}${plots(1, r)}${farmBoard(r.farm, true)}`
   if (sub === 'machines') return machineBoard(r)
   return (

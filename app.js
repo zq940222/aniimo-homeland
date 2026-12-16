@@ -100,7 +100,8 @@ function climate(zone) {
   let type = !zone ? 'leaf' : zone === '光照' ? 'sun' : zone.includes('−') ? 'snowflake' : 'flame'
   return `<span class="${type}">${ic(type, 14)} ${zone || '常温'}</span>`
 }
-const eventSeedNote = '<small class="event-seed-note">收益未计入活动种子的成本和产出。请根据当期活动自行调整种植安排。</small>'
+const eventSeedNote = `<aside class="event-seed-note">${ic('info', 20)}
+  <div><strong>收益未含活动种子成本和产出</strong>请按当期活动自行调整种植安排。</div></aside>`
 function earning() {
   return `<section class="earn">
     <div class="head"><h2>${ic('coins', 22)}预计收益</h2><div class="period">${[1, 24].map((t) => btn('hours-' + t, t === 1 ? '每小时' : '每天', t === hours ? 'on' : '')).join('')}</div></div>

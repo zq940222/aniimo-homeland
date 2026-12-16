@@ -386,8 +386,30 @@ i:not(.prism) {
 }
 .event-seed-note {
   grid-column: 1 / -1;
-  color: #e0f5eb;
-  line-height: 1.6;
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  padding: 12px 14px;
+  border-left: 4px solid #efa724;
+  border-radius: 10px;
+  background: #fff4d6;
+  color: #724514;
+  font-size: 13px;
+  line-height: 1.55;
+}
+.event-seed-note svg {
+  margin-top: 1px;
+  color: #a95706;
+}
+.event-seed-note strong {
+  display: block;
+  margin-bottom: 2px;
+  font-size: 15px;
+  color: #643605;
+}
+#editor > .event-seed-note {
+  margin-top: 16px;
+  font-size: 14px;
 }
 .earn:before {
   content: '';
@@ -1451,6 +1473,15 @@ body:has(dialog[open]) {
   border: 1px solid var(--edge);
   padding: 9px;
   font-size: 14px;
+}
+.palette .reserve-plot {
+  background: #fff4d6;
+  color: #643605;
+  border-color: #efa724;
+  font-weight: 600;
+}
+.palette .reserve-plot small {
+  color: #724514;
 }
 .palette button:hover,
 .palette .selected {
