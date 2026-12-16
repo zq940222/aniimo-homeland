@@ -36,7 +36,8 @@
 ## 伊莫图谱与配队
 
 - **图谱** 收录 137 种伊莫的 293 个战斗形态。可按名称、技能、属性、定位、家园能力及虹光筛选。不同形态共用该种的立绘，点开切换形态查看数值。另有 6 条仅家园能力的虹光记录，包含胖胖獭、花舞兰、飘飘花、巫帽草、烈行龟和小火人。
-- **配队** 默认展示 S2 的 12 套 PvE 出场顺序、每位成员的两招推荐、终结技、特性条件、携带物与替换思路。按社区阵容和机制推演区分，早期 11 套另存为旧版参考。没有收录阵容的形态按属性和定位试配，技能联动未经实战核验。
+- **配队攻略** 按摸蛋、抢蛋、全息训练、全息协战和野外挑战筛选，共 20 条。用空格同时搜玩法、成员、技能或博主，例如「全系训练 巫帽草」。首位展示核心伊莫，详情另列实战顺序、替补、装备条件与资料链接。通用资料保留原有 23 套配队，不再为缺少记录的伊莫自动凑队。
+- **资料范围** 2026-12-16 对照[国服 S2 公告](https://www.taptap.cn/moment/879366983802423518?group_id=931803)、[全息协战规则](https://www.taptap.cn/moment/851244944717776303?group_id=931803)、[AniimoData 训练记录](https://aniimodata.com/guides/holo-three-trials/)与 [GameWith 协战候选](https://gamewith.ai/aniimo/zh-hant/articles/holo-battle-interlink-guide)。攻略原队按来源名单整理，跨场景参考沿用其他场景的四只，候选组合由本站从推荐池选取，核心思路只列有出处的成员。B 站和抖音视频仅核对公开标题和简介。旧版 PvP 和往期关卡有单独标记，未在游戏内实测。
 - **双獭流水队** 可选择三只伊莫的性别，分别核对[漂漂獭的魅力四射](https://aniimotools.dev/zh-cn/creatures/piopiota/)能否强化星骑士和[胖胖獭的出风头](https://aniimotools.dev/zh-cn/creatures/panpanta/)能否由漂漂獭触发。请先确认个体的实际特性。
 - **携带物** 31 种携带物可按名称、效果和伊莫检索。查看获取途径时请在游戏内确认首领奖励条件和商店库存。选择品质、拖动等级可查看基础加成和累计经验，试算不包含进阶效果。
 - 2026-12-15 参考[官方 S2 与补丁公告](https://steamcommunity.com/app/4126040/allnews/?l=schinese)、[AniimoTools 物种和形态](https://aniimotools.dev/zh-cn/planner/damage/)、[携带物](https://aniimotools.dev/systems/held-items/)、[技能库](https://aniimo.th.gl/zh-CN/db/skills)和[社区阵容](https://aniimoguide.com/best-teams)。S2 新增图标与数据来自 AniimoTools。阵容内附技能和视频链接，短视频只依据公开标题及说明作为延伸阅读。按形态限制筛选技能。无专门攻略的伊莫按资料中的默认技能和可用列表试配，实际解锁情况以游戏为准。鸣海螺与号胜象为 12 月 18 日活动预览。

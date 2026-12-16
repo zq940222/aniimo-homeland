@@ -586,3 +586,121 @@
   font-weight: 650;
   color: #805017;
 }
+
+.ax-modes {
+  display: grid;
+  width: 100%;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 6px;
+}
+.ax-modes label {
+  position: relative;
+  cursor: pointer;
+}
+.ax-modes input {
+  position: absolute;
+  opacity: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  cursor: pointer;
+}
+.ax-modes span {
+  display: block;
+  text-align: center;
+  background: #f0f6f2;
+  border-radius: 10px;
+  padding: 10px 0;
+  color: var(--green);
+  font-weight: 650;
+}
+.ax-modes label:last-child span {
+  background: #f4f3ef;
+  color: #665f4f;
+}
+.ax-modes label:hover span {
+  background: #dcf3e7;
+}
+.ax-modes input:checked + span {
+  color: white;
+  background: var(--green);
+}
+.ax-modes input:focus-visible + span {
+  outline: 2px solid var(--green);
+  outline-offset: 2px;
+}
+.ax-notice {
+  margin: 12px 0 0;
+  padding: 11px 15px;
+  border-radius: 12px;
+  font-size: 14px;
+  background: #e8f5ee;
+  color: #2c5d49;
+  line-height: 1.65;
+}
+.ax-proof,
+.ax-bench {
+  font-size: 13px;
+  color: var(--green);
+}
+.ax-scene small {
+  margin-left: auto;
+  font-size: 12px;
+}
+.ax-partial {
+  padding: 5px;
+  display: grid;
+  place-items: center;
+  border-radius: 13px;
+  background: #faf8ef;
+  color: #786139;
+  font-size: 14px;
+  line-height: 1.8;
+}
+#ax-mode-info .ax-refs {
+  margin-top: 6px;
+}
+.ax-guide ol {
+  padding-left: 1.45em;
+  line-height: 1.7;
+}
+.ax-guide li {
+  margin-bottom: 7px;
+}
+.ax-guide li::marker {
+  color: var(--green);
+  font-weight: bold;
+}
+.ax-guide .ax-step {
+  flex-wrap: wrap;
+  font-size: 14px;
+}
+.ax-guide .ax-step small {
+  margin-left: 0;
+}
+.ax-guide .ax-step > .ax-link:first-child {
+  margin-left: 0;
+}
+.ax-guide-link {
+  max-width: 100%;
+  white-space: normal;
+}
+@media (max-width: 740px) {
+  .ax-modes {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    font-size: 13px;
+  }
+  .ax-modes label:last-child {
+    grid-column: span 2;
+  }
+  .ax-guide .ax-step > .ax-link {
+    font-size: 13px;
+    padding: 4px;
+  }
+  .ax-teams .ax-battle strong {
+    font-size: 16px;
+  }
+  .ax-battle .ax-scene {
+    column-gap: 7px;
+  }
+}

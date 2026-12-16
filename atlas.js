@@ -736,7 +736,7 @@ const Atlas = (() => {
   }
   const tabs = {
     dex: ['伊莫图谱', 'paw-print', '搜伊莫、技能、特性或形态'],
-    teams: ['配队攻略', 'users-round', '搜队名、队员、技能、特性或携带物'],
+    teams: ['配队攻略', 'users-round', '搜玩法、头目、队员、技能或博主'],
     gear: ['携带物', 'gem', '搜名称、效果或适用伊莫'],
   }
   const image = (o) => `<img loading="lazy" src="assets/atlas/${o.art}" alt="">`
@@ -779,22 +779,93 @@ const Atlas = (() => {
       tag(t.element) + t.title + tag(t.kind) + ic('chevron-right', 14),
       'ax-link',
     )
-  const fit = (p, f) => {
-    const slots = { 回能: '贝瑟斯', 击破: '盔卫士', 输出: '淬刃螳螂', 治疗: '莹冰龙' }
-    if (f.role === '辅助') {
-      delete slots.回能
-      slots.辅助 = p.name
-    }
-    const order = ['回能', '辅助', '击破', '输出', '治疗'].filter((role) => slots[role])
-    return order.map((role) => {
-      const sameElement = teams
-        .filter((t) => !t.old)
-        .flatMap((t) => t.steps)
-        .find((s) => s.f.role === role && s.f.elements.includes(f.elements[0]) && s.pet.family !== p.family)
-      if (role !== f.role && sameElement) return sameElement
-      const member = role === f.role ? p : pets.find((x) => x.name === slots[role])
-      return { pet: member, f: role === f.role ? f : member.forms[0] }
-    })
+  const { modes } = BATTLE
+  const evidence = {
+    攻略原队: '资料列出了这套阵容，操作与技能提示结合图谱整理。',
+    跨场景参考: '四名成员有出处，本站按场景选择，未核实该场景的通关记录。',
+    候选组合: '原攻略列出多名候选，本站从中选出一组，其他人选见下方。',
+    核心思路: '只列公开资料能确认的核心或备选。补位与操作是本站建议。',
+  }
+  function battleMember([name, job, skills = [], item, form]) {
+    const pet = pets.find((p) => p.name === name)
+    const f =
+      pet.forms.find((f) => !f.homeOnly && f.form === (form || '基础')) ||
+      (!form && pet.forms.find((f) => !f.homeOnly && f.form === '虹光'))
+    return { pet, f, job, skills, item }
+  }
+  const battles = BATTLE.guides.map(({ squad, reserve = [], ...guide }, index) => ({
+    ...guide,
+    index,
+    squad: squad.map(battleMember),
+    reserve: reserve.map(battleMember),
+  }))
+  const members = (g) => [...g.squad, ...g.reserve]
+  const guideLinks = (keep) => {
+    const results = battles.filter((g) => members(g).some(keep))
+    return results.length
+      ? `<h3>玩法配队</h3><div class="ax-tags">${results
+          .map((g) =>
+            button(
+              'battle/' + g.index,
+              tag(g.mode) + g.title + ic('chevron-right', 14),
+              'ax-link ax-guide-link',
+            ),
+          )
+          .join('')}</div>`
+      : ''
+  }
+  const links = (refs) =>
+    `<div class="ax-refs">${refs
+      .map(([name, url]) => `<a target="_blank" rel="noopener" href="${url}">${name} ↗</a>`)
+      .join('')}</div>`
+  const battleMode = () =>
+    `<div class="ax-modes" role="radiogroup" aria-label="玩法">${[
+      '全部玩法',
+      ...Object.keys(modes),
+      '通用资料',
+    ]
+      .map(
+        (name, i) =>
+          `<label><input name="mode" type="radio" value="${i ? name : ''}" ${i ? '' : 'checked'}><span>${name}</span></label>`,
+      )
+      .join('')}</div>`
+  function battleCard(g) {
+    const portraits = g.squad
+      .map(
+        ({ pet, f, job, item }) =>
+          `<span><span style="--tint:${colors[f.elements[0]]}">${image(pet)}${item ? image(itemByName(item)) : ''}</span>${pet.name}<small>${job}</small></span>`,
+      )
+      .join('')
+    return button(
+      'battle/' + g.index,
+      `<strong>${tag(g.mode)}${g.title}${ic('chevron-right')}</strong>
+      <span class="ax-scene"><b class="ax-proof">${g.kind}</b> ${g.scene}<small>资料 ${g.date}</small></span>
+      <span class="ax-squad">${portraits}${g.kind === '核心思路' ? `<span class="ax-partial" style="grid-column:${g.squad.length + 1}/-1">本站补位建议<br>${g.fill}</span>` : ''}</span>
+      ${g.reserve.length ? '<span class="ax-bench">第五位 · ' + g.reserve[0].pet.name + ' / ' + g.reserve[0].job + '</span>' : ''}
+      <span>${g.tip}</span>`,
+      'ax-card ax-battle',
+    )
+  }
+  function battleDetail(index) {
+    const g = battles[index],
+      mode = modes[g.mode]
+    const member = ({ pet, f, job, skills, item }) =>
+      `<div class="ax-step">${petLink(pet, f)}<div>${job}${skills.length ? '<small>' + skills.join(' · ') + '</small>' : ''}</div>${item ? itemLink(item) : ''}</div>`
+    modal(
+      g.title,
+      `<div class="ax-detail ax-guide">
+      <div class="ax-scene">${tag(g.mode)}${g.scene} · ${g.kind} · 2026.${g.date}</div>
+      <p>${g.tip}</p><p class="hint">${mode.rule}</p>
+      <h3>${g.kind === '核心思路' ? '已知成员' : '阵容分工'}与关键技能</h3>
+      ${g.squad.map(member).join('')}
+      ${g.reserve.length ? '<h3>第五位 · 按波次替换</h3>' + g.reserve.map(member).join('') : ''}
+      <h3>实战顺序</h3><ol>${g.plan.map((step) => '<li>' + step + '</li>').join('')}</ol>
+      <h3>调整与限制</h3><p>${g.adjust}</p>
+      ${mode.note && !g.pvp ? '<p class="ax-notice">' + mode.note + '</p>' : ''}
+      <h3>攻略与规则</h3><p class="hint">${evidence[g.kind]} 未注明形态时优先关联基础形态。本站未在游戏内实测。</p>${links([...new Set([...g.refs, ...mode.refs])])}
+      ${g.videos ? '<h3>博主视频</h3><p class="hint">仅核对公开标题与简介，配装和补位请对照原视频。</p>' + links(g.videos) : ''}
+      </div>`,
+    )
   }
   function memberAdvice({ pet, f, move, item }, i) {
     return `<article><div class="ax-step"><b>${i + 1}</b><div>${petLink(pet, f)}<small>${f.role} · ${f.form}</small></div>${itemLink(item || picks(f)[0])}</div>${skillAdvice(pet, f, move)}</article>`
@@ -822,12 +893,11 @@ const Atlas = (() => {
  <h3>携带物建议</h3>${picks(f)
    .map((name) => `<div class="ax-option">${itemLink(name)}<span>${effects[name][1]}</span></div>`)
    .join('')}
+ ${guideLinks((s) => s.f === f)}
  ${
-   p.preview
-     ? ''
-     : related.length
-       ? `<h3>收录配队 · 查看出场顺序</h3><div class="ax-tags">${related.map(teamLink).join('')}</div>`
-       : `<details><summary>按定位试配 · 查看四人技能</summary>${fit(p, f).map(memberAdvice).join('')}<p>优先从已收录阵容中挑选同属性队员，再补齐输出、击破、治疗和辅助或回能。未核验技能联动。</p></details>`
+   related.length
+     ? `<h3>通用资料 · 出场顺序</h3><div class="ax-tags">${related.map(teamLink).join('')}</div>`
+     : '<p class="hint">暂无该形态的通用配队记录。</p>'
  }`
  }
  <h3>家园能力</h3><div class="ax-tags">${skillList(f)}</div>
@@ -870,7 +940,7 @@ const Atlas = (() => {
  ${
    members.length
      ? `<h3>推荐携带</h3><div class="ax-tags">${members.map((f) => petLink(owner.get(f), f)).join('')}</div>
- <h3>相关配队</h3><div class="ax-tags">${related.map(teamLink).join('')}</div>`
+ ${guideLinks((s) => s.item === name)}<h3>通用资料</h3><div class="ax-tags">${related.map(teamLink).join('')}</div>`
      : ''
  }
  ${g.builds.length ? `<details><summary>图鉴配装参考 · ${g.builds.length} 种伊莫</summary><div class="ax-tags">${g.builds.map((key) => petLink(pets.find((p) => p.key === key))).join('')}</div></details>` : ''}
@@ -935,7 +1005,7 @@ const Atlas = (() => {
       history.push(route)
     }
     const [kind, key] = route.split('/')
-    ;({ pet: profile, team: teamDetail, gear: itemDetail })[kind](key)
+    ;({ pet: profile, team: teamDetail, battle: battleDetail, gear: itemDetail })[kind](key)
     if (history.length > 1)
       $('.ax-detail').insertAdjacentHTML(
         'afterbegin',
@@ -966,33 +1036,54 @@ const Atlas = (() => {
           `<a href="#dex${key === 'dex' ? '' : '/' + key}" ${key === tab ? 'aria-current="page"' : ''}>${ic(icon, 17)}${label}</a>`,
       )
       .join('')}</div>`
-    $('#content').innerHTML =
-      `${tab === 'teams' ? '<div class="ax-version"><b>S2 鸣海拾音 · PvE</b><span>2026.12.15 核对 · <a href="https://steamcommunity.com/app/4126040/allnews/?l=schinese" target="_blank" rel="noopener">补丁 v1.2.4168523 ↗</a></span></div>' : ''}<form id="ax-filter">
+    $('#content').innerHTML = `<form id="ax-filter">
+ ${tab === 'teams' ? battleMode() : ''}
  <label class="ax-search">${ic('search')}<input type="search" name="keyword" aria-label="${tabs[tab][2]}" placeholder="${tabs[tab][2]}"></label>
  ${tab === 'gear' ? select('attr', '全部属性', [...new Set(gear.map((g) => g.attr))]) : select('element', tab === 'teams' ? '主攻属性' : '全部属性', Object.keys(colors))}
  ${tab === 'dex' ? select('role', '全部定位', Object.keys(defaults)) + select('home', '家园能力', [...new Set(all.flatMap((f) => Object.keys(f.home)))]) + '<label class="ax-prism"><input type="checkbox" name="prism">只看虹光</label>' : ''}
- ${tab === 'teams' ? select('kind', 'S2 全部阵容', ['社区阵容', '机制推演', '旧版参考']) : ''}
+ ${tab === 'teams' ? select('kind', '全部依据', Object.keys(evidence)) : ''}
  ${button('clear', '重置', 'ax-reset')}</form>
- <div class="ax-meta"><strong aria-live="polite" id="ax-count"></strong><span>${['点选伊莫查看形态、配队与家园能力', '按出场顺序排列 · 点击查看技能与换装', '点击查看使用技巧与相关配队'][Object.keys(tabs).indexOf(tab)]}</span></div>
+ ${tab === 'teams' ? '<div id="ax-mode-info" class="ax-notice"></div>' : ''}
+ <div class="ax-meta"><strong aria-live="polite" id="ax-count"></strong><span>${['点选伊莫查看形态、配队与家园能力', '空格可组合搜索 · 如「协战 迷瞳翼」', '点击查看使用技巧与相关配队'][Object.keys(tabs).indexOf(tab)]}</span></div>
  <div id="ax-grid" class="ax-${tab}"></div>
- <p class="ax-sources">资料参考 <a href="https://aniimotools.dev/zh-cn/planner/damage/">S2 数据</a> · <a href="https://aniimotools.dev/systems/held-items/">S2 携带物</a> · <a href="https://aniimo.th.gl/zh-CN/db/skills">技能库</a> · <a href="https://aniimowiki.dev/zh/aniimo/">伊莫图鉴</a> · <a href="https://aniimowiki.dev/zh/held-items/">携带物数据</a> · <a href="https://aniimowiki.dev/zh/best-teams/">配队资料</a> · <a href="https://www.enjoygm.com/zh-TW/blog/aniimo/aniimo-elemental-team-comps">元素阵容</a> · <a href="https://gl.ali213.net/html/2026-9/1810881.html">开荒阵容</a><br>玩家整理的 PvE 搭配建议，技能数值及触发条件以游戏内为准。不同形态共用立绘。</p>`
+ <p class="ax-sources">资料参考 <a href="https://aniimotools.dev/zh-cn/planner/damage/">S2 数据</a> · <a href="https://aniimotools.dev/systems/held-items/">S2 携带物</a> · <a href="https://aniimo.th.gl/zh-CN/db/skills">技能库</a> · <a href="https://aniimowiki.dev/zh/aniimo/">伊莫图鉴</a> · <a href="https://aniimowiki.dev/zh/held-items/">携带物数据</a> · <a href="https://aniimowiki.dev/zh/best-teams/">配队资料</a> · <a href="https://www.enjoygm.com/zh-TW/blog/aniimo/aniimo-elemental-team-comps">元素阵容</a> · <a href="https://gl.ali213.net/html/2026-9/1810881.html">开荒阵容</a><br>玩家整理的战斗搭配建议，技能数值及触发条件以游戏内为准。不同形态共用立绘。</p>`
     const form = $('#ax-filter')
     form.onsubmit = (e) => e.preventDefault()
     form.oninput = list
     list()
   }
   function list() {
-    const { keyword, element, role, home, prism, attr, kind } = Object.fromEntries(
+    let { keyword, element, role, home, prism, attr, kind, mode } = Object.fromEntries(
       new FormData($('#ax-filter')),
     )
+    if (tab === 'teams') {
+      const archive = mode === '通用资料'
+      if (archive !== $('#ax-filter').classList.contains('ax-archive')) {
+        $('#ax-filter').classList.toggle('ax-archive', archive)
+        $('#ax-filter [name=kind]').outerHTML = select(
+          'kind',
+          '全部依据',
+          archive ? ['社区阵容', '机制推演', '旧版参考'] : Object.keys(evidence),
+        )
+        kind = ''
+      }
+    }
     const q = keyword
       .trim()
       .toLowerCase()
+      .replaceAll('全系', '全息')
+      .replaceAll('小队摸蛋', '摸蛋模式')
+      .replaceAll('抢蛋大作战', '抢蛋模式')
+      .replaceAll('大世界', '野外挑战')
       .replaceAll('虹尾鸢', '彩虹鸢尾')
       .replaceAll('蟹匆匆', '蟹葱葱')
       .replaceAll('连冠龙', '莲冠龙')
       .replaceAll('魔陶傀', '魔陶偶')
-    const includes = (...fields) => fields.join(' ').toLowerCase().includes(q)
+    const terms = tab === 'teams' ? q.split(/\s+/) : [q]
+    const includes = (...fields) => {
+      const value = fields.join(' ').toLowerCase()
+      return terms.every((term) => value.includes(term))
+    }
     const cards = []
     let count
     if (tab === 'dex') {
@@ -1028,10 +1119,47 @@ const Atlas = (() => {
         )
       }
       count = `${cards.length} 种 · ${n} 个战斗形态${extra ? ' + ' + extra + ' 个家园记录' : ''}`
+    } else if (tab === 'teams' && mode !== '通用资料') {
+      const info = modes[mode]
+      $('#ax-mode-info').innerHTML = info
+        ? info.rule + (info.video ? links([info.video]) : '')
+        : '按玩法选队，日期为攻略或关卡时间。「攻略原队」有完整名单，「核心思路」只列已知成员。往期方案请核对当前区服和关卡。'
+      battles.forEach((g) => {
+        if (
+          (mode && g.mode !== mode) ||
+          (kind && g.kind !== kind) ||
+          (element && !g.squad[0].f.elements.includes(element))
+        )
+          return
+        if (
+          includes(
+            g.mode,
+            g.pvp ? '' : modes[g.mode].note,
+            g.title,
+            g.kind,
+            g.scene,
+            g.tip,
+            ...g.plan,
+            g.adjust,
+            ...members(g).flatMap(({ pet, f, job, skills, item }) => [
+              pet.name,
+              f.form + pet.name,
+              job,
+              ...skills,
+              item,
+            ]),
+            ...[...g.refs, ...(g.videos || [])].map(([name]) => name),
+          )
+        )
+          cards.push(battleCard(g))
+      })
+      count = cards.length + ' 条玩法攻略'
     } else if (tab === 'teams') {
+      $('#ax-mode-info').textContent =
+        '通用资料按出场顺序排列，含社区阵容、技能推演和旧版记录。未按具体玩法核实。'
       teams.forEach((t, i) => {
         if (
-          (kind ? t.kind !== kind : t.old) ||
+          (kind && t.kind !== kind) ||
           (element && t.element !== element) ||
           !includes(
             t.title,
@@ -1078,5 +1206,5 @@ const Atlas = (() => {
     $('#ax-grid').innerHTML =
       cards.join('') || `<div class="ax-empty">没有匹配的结果。${button('clear', '清除筛选')}</div>`
   }
-  return { render, teams, effects, fit, picks, upgradeInfo, skillNames, kitFor, otterCheck }
+  return { render, teams, battles, effects, picks, upgradeInfo, skillNames, kitFor, otterCheck }
 })()

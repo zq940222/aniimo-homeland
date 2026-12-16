@@ -23,6 +23,7 @@ for (const path of [
   'style.css',
   'app.js',
   'atlas.js',
+  'battle-data.js',
   'atlas-data.js',
   'atlas.css',
   'community.js',

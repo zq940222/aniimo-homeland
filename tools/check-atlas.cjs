@@ -2,10 +2,10 @@ const fs = require('node:fs')
 const vm = require('node:vm')
 const assert = require('node:assert/strict')
 const ctx = vm.createContext({ document: { addEventListener() {} } })
-for (const file of ['guide-data.js', 'atlas-data.js', 'atlas.js'])
+for (const file of ['guide-data.js', 'atlas-data.js', 'battle-data.js', 'atlas.js'])
   vm.runInContext(fs.readFileSync(file, 'utf8'), ctx, { filename: file })
 const { pets, gear } = vm.runInContext('ATLAS', ctx)
-const { teams, effects, fit, picks, upgradeInfo } = vm.runInContext('Atlas', ctx)
+const { teams, battles, effects, picks, upgradeInfo } = vm.runInContext('Atlas', ctx)
 const forms = pets.flatMap((p) => p.forms)
 assert.equal(pets.length, 137)
 assert.equal(gear.length, 31)
@@ -61,9 +61,6 @@ for (const p of pets)
     assert.ok(f.stats.every((x) => Number.isFinite(x) && x > 0))
     assert.ok(f.moves.length)
     assert.ok(picks(f).length >= 2 && picks(f).every((name) => gear.some((g) => g.name === name)))
-    const team = fit(p, f)
-    assert.equal(new Set(team.map((s) => s.pet.name)).size, 4, p.name)
-    assert.ok(team.some((s) => s.f === f))
   }
 console.log(
   pets.length,
@@ -105,3 +102,39 @@ for (const g of ['m', 'f']) {
   assert.match(otterCheck(g, ''), /待选择/)
 }
 console.log('Form-specific active skills, ultimates, trait notes and otter conditions validated')
+
+const modes = ['摸蛋模式', '抢蛋模式', '全息训练', '全息协战', '野外挑战']
+assert.equal(new Set(battles.map((g) => g.title)).size, battles.length)
+const rules = vm.runInContext('BATTLE.modes', ctx)
+for (const mode of modes) {
+  assert.ok(rules[mode].rule && rules[mode].refs.length)
+  assert.ok(
+    battles.some((g) => g.mode === mode && g.kind === '攻略原队'),
+    mode,
+  )
+}
+for (const g of battles) {
+  assert(modes.includes(g.mode) && g.plan.length && g.adjust && g.refs.length, g.title)
+  assert.match(g.date, /^\d{2}\.\d{2}$/)
+  for (const [name, url] of [...g.refs, ...rules[g.mode].refs, ...(g.videos || [])])
+    assert(name && new URL(url).protocol === 'https:')
+  if (g.kind === '核心思路') assert(g.squad.length > 0 && g.squad.length < 4 && g.fill && g.videos?.length)
+  else assert.equal(g.squad.length, 4, g.title)
+  if (g.reserve.length) assert.equal(g.mode, '全息训练')
+  const members = [...g.squad, ...g.reserve]
+  assert.equal(new Set(members.map((s) => s.pet.name)).size, members.length)
+  members.forEach(({ pet, f, job, skills, item }, i) => {
+    assert(job && !pet.preview && f && !f.homeOnly, g.title)
+    if (item)
+      assert(
+        gear.some((x) => x.name === item),
+        item,
+      )
+    assert(
+      skills.every((s) => f.moves.includes(s) && s !== f.ult),
+      pet.name + ' ' + skills,
+    )
+    if (i > 0 && ['摸蛋模式', '抢蛋模式', '全息协战'].includes(g.mode)) assert(skills.length <= 1, g.title)
+  })
+}
+console.log(battles.length, 'battle guides validated across', modes.length, 'modes')
