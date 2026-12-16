@@ -29,12 +29,20 @@ function optimizeFarm(highs, input) {
     }
     const n = 'n' + i
     counts.push(n)
-    vars.push([n, c.id])
+    vars.push([n, c.id, c.skills])
     if (c.prism) prisms.push(n)
     if (c.skills.搬运) carriers.push(n)
     rules.push(sum(tasks) + ' - 60 ' + n + ' <= 0')
   }
   if (!counts.length || demand.some((a) => !a.length) || (carry && !carriers.length)) return null
+  // An individual may cover several skills, but still has just 60 minutes.
+  // Fixed helpers have already been deducted by farmInput.
+  for (const [skill, n] of Object.entries(input.required || {})) {
+    if (!n) continue
+    const qualified = vars.filter(([, , skills]) => skills[skill]).map(([n]) => n)
+    if (!qualified.length || n > cap) return null
+    rules.push(sum(qualified) + ' >= ' + n)
+  }
   for (const a of demand) rules.push(sum(a) + ' - coverage = 0')
   rules.push(sum(counts) + ' <= ' + cap)
   if (carry) rules.push(sum(carriers) + ' >= 1')

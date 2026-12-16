@@ -1823,6 +1823,7 @@ body:has(dialog[open]) {
   font-size: 14px;
 }
 #housing input,
+#farm-settings input,
 .model select {
   width: 103px;
   min-width: 0;

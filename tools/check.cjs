@@ -458,6 +458,36 @@ for (const [rv, plans] of Object.entries(GUIDE.plans)) {
 }
 assert.equal(growersChecked, checked)
 const improved = ordinaryFields(balanced)
+const { starfrostPlots, starfrostTargets } = vm.runInContext('({starfrostPlots,starfrostTargets})', sandbox)
+const seasonal = { ...fresh(improved), plots: starfrostPlots(), farmTargets: starfrostTargets }
+assert.equal(seasonal.plots[0].length, 40)
+assert.equal(seasonal.plots[1].length, 20)
+const harvest = seasonal.plots.flat().map((k) => GUIDE.crops[k])
+assert.equal(harvest.filter((c) => c.needs.includes('暗')).length, 9)
+assert.equal(harvest.filter((c) => c.event).length, 8)
+assert(harvest.every((c) => c.operations.filter((o) => o.skill === '水').length === 2))
+const eventRun = simulate(improved, seasonal, GUIDE.crops)
+assert.equal(eventRun.farm.coverage.土, 2)
+assert.equal(eventRun.farm.coverage.水, 5)
+assert.equal(eventRun.farm.coverage.草, 3)
+assert.equal(eventRun.farm.coverage.暗, 4)
+assert.equal(eventRun.farm.gaps.length, 3)
+assert.equal(eventRun.farm.requests.length, 9)
+for (const id of [4001084, 4001085]) {
+  assert(eventRun.stock[id] > 0)
+  assert(!eventRun.sales.some((sale) => +sale.id === id))
+}
+assert.equal(simulate(improved, { ...seasonal, water: false }, GUIDE.crops).farm.targets.水, undefined)
+// The example can also cover all four targets without borrowing any processing workers.
+const standalone = replant(
+  { ...improved, members: improved.members.map((m) => m.farm?.reserve ? { ...m, farm: undefined } : m) },
+  seasonal,
+  [[1016200, 3], [1068301, 3], [1038301, 2], [1004500, 5]].map(([id, count]) => ({ id, count })),
+)
+const independent = simulate(standalone.plan, standalone.next, GUIDE.crops).farm
+assert.deepEqual(independent.coverage, starfrostTargets)
+assert.equal(independent.ratio, 1)
+assert.equal(independent.crew.reduce((sum, w) => sum + w.count, 0), 13)
 for (const plan of [balanced, improved, ordinaryFields(GUIDE.options[21][1][0])]) {
   const [first, ...extra] = plan.devices.find((d) => d.zone === '供电').staff
   const old = fresh(plan)
@@ -528,6 +558,14 @@ async function checkMix() {
     return { ...run, stars: residential(run.grid, conf, rv), result }
   }
   const baseState = fresh(improved)
+  const covered = test(improved, seasonal, 21, 'stars', maximum)
+  assert.equal(covered.farm.gaps.length, 0)
+  assert.equal(covered.farm.ratio, 1)
+  assert.equal(covered.grid.residents, 13)
+  assert.equal(covered.stars.daily, 3510)
+  const impossible = farmInput(improved, eventRun, maximum, 21, 'stars')
+  impossible.cap = 1
+  assert.equal(optimize(highs, impossible), null)
   const full = test(improved, baseState, 21, 'stars', maximum)
   assert.equal(full.stars.daily, full.grid.residents * 270)
   assert(full.stars.daily >= 5400)

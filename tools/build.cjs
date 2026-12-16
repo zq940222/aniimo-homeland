@@ -290,6 +290,20 @@ for (const [id, kind] of Object.entries(assets)) {
   icons[id] = id + path.extname(file)
   fs.copyFileSync(path.join(src, file), 'assets/icons/' + icons[id])
 }
+// Starfrost seeds use event currency. Include field work and keep the harvest
+// for the event, without buying seeds for coins or assuming sales or side drops.
+for (const [id, title, template, zone] of [
+  [4001085, '仔仔姜', 4001001, '温暖 +1'],
+  [4001084, '霜雪松针', 4001038, '常温'],
+]) {
+  const { facility, operations, needs } = crops[template]
+  items[id] = title
+  icons[id] = id + '.svg'
+  crops[id] = {
+    id, key: id, min: 10, facility, event: true, price: 0, cost: 0, zone, variant: '',
+    yieldCount: 8, minutes: 30, dry: 40, force: false, operations, needs,
+  }
+}
 const guide = { plans, options, upgrades, items, pets, icons, crops }
 require('./field-plans.cjs')(guide, path.join(src, root)).then(() => {
   fs.writeFileSync('guide-data.js', 'const GUIDE = ' + JSON.stringify(guide) + ';\n')

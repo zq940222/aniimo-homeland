@@ -101,7 +101,7 @@ function climate(zone) {
   return `<span class="${type}">${ic(type, 14)} ${zone || '常温'}</span>`
 }
 const eventSeedNote = `<aside class="event-seed-note">${ic('info', 20)}
-  <div><strong>收益未含活动种子成本和产出</strong>请按当期活动自行调整种植安排。</div></aside>`
+  <div><strong>活动作物收获自留</strong>模拟器计入仔仔姜和霜雪松针的种植工时及基础产量。家园币收益不含活动兑换与出售。</div></aside>`
 function readyTime(h) {
   if (!h) return '已备齐'
   if (!Number.isFinite(h)) return '当前无法备齐'

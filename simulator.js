@@ -2,6 +2,15 @@
 // The simulation uses the selected recommendation as a steady-state reference.
 // Production is routed in dependency order. Shared materials go to earlier lines first.
 const fields = ['农田', '林地']
+// One observed 40 + 20 layout. These are editable coverage targets for this
+// example, not a universal plots-per-worker formula.
+const starfrostTargets = { 土: 8, 水: 8, 草: 8, 暗: 2 }
+function starfrostPlots() {
+  return [
+    [[4020081, 30], [4020080, 4], [4001004, 1], [4001001, 1], [4001085, 4]],
+    [[4001012, 10], [4020044, 5], [4020043, 1], [4001084, 4]],
+  ].map((row) => row.flatMap(([id, n]) => Array(n).fill(id)))
+}
 function fresh(plan) {
   const plots = fields.map((f) => {
     const row = plan.lines.filter((l) => l.facility === f).flatMap((l) => Array(l.qty).fill(l.key))
@@ -75,10 +84,10 @@ function farmSchedule(plan, draft, plots) {
   const requests = []
   const jobs = new Map(),
     blocked = new Map()
-  for (const { c, rate } of plots) {
+  for (const { c, rate, qty } of plots) {
     if (rate <= 0) continue
     const ops = c.operations.filter((o) => draft.water || o.skill !== '水')
-    requests.push({ c, ops, cycles: rate / c.yieldCount })
+    requests.push({ c, ops, qty, cycles: rate / c.yieldCount })
     const missing = ops.filter((o) => !crew.some((w) => w.minutes > 0 && w.skills[o.skill]))
     if (missing.length) {
       blocked.set(c.key, [...new Set(missing.map((o) => o.skill + '系' + o.task))])
@@ -107,7 +116,15 @@ function farmSchedule(plan, draft, plots) {
   edges.forEach(({ w, j }, i) => {
     if (time[i] > 1e-6) w.tasks.push({ skill: j.skill, task: j.task, minutes: time[i] })
   })
-  return { crew, ratio, blocked, requests, jobs: [...jobs.values()] }
+  const coverage = {}, targets = {}, gaps = []
+  for (const skill of Object.keys(starfrostTargets)) {
+    coverage[skill] = total(crew.filter((w) => w.minutes > 0 && w.skills[skill]).map((w) => w.count))
+    const n = draft.farmTargets?.[skill]
+    if (!Number.isInteger(n) || n <= 0 || !requests.some((r) => r.ops.some((o) => o.skill === skill))) continue
+    targets[skill] = n
+    if (n > coverage[skill]) gaps.push(skill + '系差 ' + (n - coverage[skill]) + ' 只')
+  }
+  return { crew, ratio, blocked, requests, jobs: [...jobs.values()], coverage, targets, gaps }
 }
 
 function workerMatches(plan, draft, line, i) {
@@ -181,7 +198,7 @@ function simulate(plan, draft, library) {
           return rate * (cover + (1 - cover) * ambient)
         }),
       ) / total(groups.map((l) => l.qty))
-    growing.push({ c, rate: qty * base * (draft.water ? 1 : c.minutes / c.dry) })
+    growing.push({ c, qty, rate: qty * base * (draft.water ? 1 : c.minutes / c.dry) })
   }
   const farm = farmSchedule(plan, draft, growing)
   for (const { c, rate: potential } of growing) {
@@ -257,10 +274,15 @@ function replant(base, state, growers) {
 function farmInput(plan, run, config, rv, mode) {
   const fixed = [],
     costs = new Map()
+  const required = { ...run.farm.targets }
   let cap = run.grid.residents
   for (const worker of run.farm.crew) {
     if (fieldOnly(plan.members[worker.i])) cap += worker.count
-    else if (worker.minutes > 0) fixed.push({ skills: worker.skills, minutes: worker.minutes })
+    else if (worker.minutes > 0) {
+      fixed.push({ skills: worker.skills, minutes: worker.minutes })
+      for (const skill of Object.keys(required))
+        if (worker.skills[skill]) required[skill] = Math.max(0, required[skill] - worker.count)
+    }
   }
   // Use requested operations, including work now blocked by a missing skill.
   for (const { ops, cycles } of run.farm.requests) {
@@ -295,6 +317,7 @@ function farmInput(plan, run, config, rv, mode) {
   )
   return {
     jobs,
+    required,
     fixed,
     candidates,
     cap,
@@ -439,6 +462,36 @@ function picker(j) {
   ${list.map((c) => simButton('plant', img(c.id) + `<span>${name(c)}<small>${c.zone} · ${c.yieldCount} 个 / ${num(c.minutes, 1)} 分钟</small><small>${farmTasks(c, draft.water)}</small></span>`, `data-index="${j}" data-key="${c.key}"`, brush[j] === c.key ? 'selected' : '')).join('')}</div>`,
   )
 }
+function farmSettings(loadPlots) {
+  const targets = loadPlots ? starfrostTargets : draft.farmTargets || {}
+  modal(
+    loadPlots ? '星霜混种 · 40 块农田和 20 块林地' : '种植组能力目标',
+    `<form id="farm-settings">
+    ${loadPlots ? `<p>农田 · 快速龙舌兰 30、优质土豆 4、棉花 1、甘蔗 1、仔仔姜 4。<br>林地 · 可可 10、快速椰子 5、快速柠檬 1、霜雪松针 4。</p>
+    <p>替换本档种植布局，保留设备和人员。示例需要暗系收割 9 块、草系采集 51 块。活动作物计入工时，收获自留。</p>` : ''}
+    <p>填希望能参与每项工作的最少只数。兼岗须有剩余工时，同一只可以覆盖多项。填 0 只检查工时，没有对应工序的目标暂不生效。</p>
+    ${Object.keys(starfrostTargets).map((skill) =>
+      `<label class="model">${skill}系 · ${farmLabels[skill]}<input type="number" min="0" max="${p.cap}" required name="${skill}" value="${targets[skill] || 0}"></label>`
+    ).join('')}
+    <p class="hint">样例根据一次游戏需求估算，假设土 10 扣除 2 座人工矿山、水 12 扣除 4 口人工水井，草 8 和暗 2 都留给种植。其他设施或布局请按实际调整。目标只约束推荐，应用换班后才会变更人数和住宅收益。</p>
+    <div class="farm-actions"><button class="primary" type="submit">${loadPlots ? '替换地块并试算' : '更新推荐'}</button>
+    <button class="reset" type="button" id="farm-clear">目标清零</button></div></form>`,
+  )
+  const form = $('#farm-settings')
+  $('#farm-clear').onclick = () => {
+    for (const input of form.querySelectorAll('input')) input.value = 0
+  }
+  form.onsubmit = (e) => {
+    e.preventDefault()
+    draft.farmTargets = Object.fromEntries([...new FormData(form)].map(([k, v]) => [k, Number(v)]))
+    if (loadPlots) {
+      draft.plots = starfrostPlots()
+      brush = draft.plots.map((row) => row[0])
+    }
+    dialog.close()
+    paintSim()
+  }
+}
 let farmUndo = null,
   farmChoices = [],
   farmVersion = 0,
@@ -511,7 +564,8 @@ function compareFarms() {
   const unchanged = same({ growers: currentCrew }, farmChoices[index])
   const mixed = trial.farm.crew.filter((w) => !fieldOnly(plan.members[w.i]) && w.tasks.length)
   const assigned = trial.farm.crew.filter((w) => fieldOnly(plan.members[w.i]))
-  const duties = (w) => w.tasks.map((t) => t.task + ' ' + w.skills[t.skill] + '级').join(' · ')
+  const duties = (w) => w.tasks.map((t) => t.task + ' ' + w.skills[t.skill] + '级').join(' · ') ||
+    '机动补位 · ' + farmSkills(w.id)
   host.innerHTML = `<div class="head"><b>${ic('sprout', 17)} 按作物推荐</b>
  ${level >= 8 ? btn('housing', '住宅设置 ' + ic('settings-2', 14), 'reset') : ''}</div>
  <p>先满足当前作物工时，固定加工、发电与环境岗位。${level >= 8 ? '保星方案优先提高住宅日产，同收益少用虹光。' : '优先节省名额，同人数少用虹光。'}</p>
@@ -533,6 +587,7 @@ function compareFarms() {
  }
  <div class="mix-head"><strong>专职 ${count} 只 · 普通 ${count - grid.farmPrisms} / 虹光 ${grid.farmPrisms}</strong>
  <span>${trial.farm.ratio < 1 ? '工时不足 · ' + num(trial.farm.ratio * 100, 1) + '%' : trial.farm.jobs.length ? '工时充足' : '无需种植'}</span></div>
+ ${Object.keys(trial.farm.targets).length ? '<p>换班后覆盖（含兼岗） · ' + coverageText(trial.farm) + '</p>' : ''}
  <div class="mix-roster">${assigned.map((w) => `<div>${face(w.id)}<span><b>${pets[w.id].name} · ${pets[w.id].form} × ${w.count}</b><small>${duties(w)}</small></span></div>`).join('')}</div>
  ${mixed.length ? `<p>兼岗协助 · ${mixed.map((w) => pets[w.id].name + ' × ' + w.count + '（' + duties(w) + '）').join('、')}</p>` : ''}
  <div class="mix-income"><span>${img(1010)}日净收入 ${short(trial.net * 24)}<small>较当前 ${delta(net)} 币</small></span>
@@ -559,13 +614,15 @@ function recommendFarm(run) {
         if (!result) {
           if (!farmChoices.length)
             host.innerHTML =
-              '可用名额或技能不足，暂时无法覆盖全部作物。请释放生产名额或减少地块。' +
+              (Object.keys(run.farm.targets).length
+                ? '名额或能力不足，无法同时满足覆盖目标和作业要求。可调整种植目标或释放工作名额。'
+                : '可用名额或技能不足，暂时无法覆盖全部作物。请释放生产名额或减少地块。') +
               (farmUndo?.key === simKey() ? simButton('farmUndo', '撤销换班', '', 'reset') : '')
           return
         }
         const { plan, next } = replant(variants[choice], draft, result.growers)
         const trial = simulate(plan, next, GUIDE.crops)
-        if (trial.farm.blocked.size || trial.grid.residents < 0 || trial.farm.ratio + 1e-6 < result.ratio)
+        if (trial.farm.blocked.size || trial.farm.gaps.length || trial.grid.residents < 0 || trial.farm.ratio + 1e-6 < result.ratio)
           throw Error('排班校验失败')
         farmChoices.push({ ...result, plan, trial })
         compareFarms()
@@ -583,6 +640,9 @@ function recommendFarm(run) {
   }, 120)
 }
 
+function coverageText(farm) {
+  return Object.entries(farm.targets).map(([k, n]) => k + ' ' + farm.coverage[k] + '/' + n).join(' · ')
+}
 function taskSummary(farm) {
   const kinds = [
     ['土', '开垦'],
@@ -596,7 +656,7 @@ function taskSummary(farm) {
   }
   return `<div class="field-skills">${kinds
     .map(([skill, task]) => {
-      const count = total(farm.crew.filter((w) => w.minutes > 0 && w.skills[skill]).map((w) => w.count))
+      const count = farm.coverage[skill]
       const need = cropsFor(task).length
       return `<span class="${!need ? 'idle' : count ? '' : 'missing'}">${skill} · ${task}<b>${!need ? '本次无需' : count ? count + ' 只可做' : '缺岗'}</b></span>`
     })
@@ -606,7 +666,7 @@ function taskSummary(farm) {
      (task) =>
        `<div><b>${task === '采集' ? '草系采集' : '暗系收割'}</b><div>${
          cropsFor(task)
-           .map(({ c }) => `<span>${img(c.id)}${name(c)}</span>`)
+           .map(({ c, qty }) => `<span>${img(c.id)}${name(c)} × ${qty}</span>`)
            .join('') || '本次无需'
        }</div></div>`,
    )
@@ -633,11 +693,13 @@ function farmBoard(farm, live) {
     : farm.ratio < 1
       ? '预计完成 ' + num(farm.ratio * 100, 1) + '%'
       : farm.jobs.length
-        ? '人手充足'
+        ? farm.gaps.length ? '覆盖未达标' : '平均工时足够'
         : '暂无作物'
   return `<div class="farm-board"><div class="head"><b>${ic('sprout', 17)} 农田与林地 · ${active} 只</b><strong>${status}</strong></div>
  <p>土系开垦，草系播种，水系浇水。成熟后依作物由草系采集或暗系收割，搬运另算。</p>
  ${taskSummary(farm)}
+ ${live ? `<div class="farm-actions">${simButton('targets', '调整能力目标', '', 'reset')}<span>${coverageText(farm) || '仅按工时推荐'}</span></div>
+ <p>${farm.gaps.length ? '种植组未达目标 · ' + farm.gaps.join('、') + '。' : ''}覆盖按可参与的伊莫统计，未模拟同时成熟时的排队。</p>` : ''}
  ${live ? '<section id="auto-farm" aria-live="polite">正在按当前作物匹配伊莫…</section><h3>当前排班</h3>' : '<a href="#sim" class="field-summary">进入模拟器按作物自动配班 →</a>'}
  ${[...farm.blocked].map(([key, missing]) => `<p class="farm-warn">${items[GUIDE.crops[key].id]} 缺${missing.join('、')}，暂时停产。</p>`).join('')}
  ${crew
@@ -657,7 +719,9 @@ function farmBoard(farm, live) {
 function rows(r) {
   if (sub === 'plots')
     return `<aside class="event-seed-note">${ic('sprout', 21)}
-    <div><strong>为活动种子预留地块</strong>活动作物暂不支持模拟。在作物列表中选「＋ 留空」，再点击要预留的地块。</div></aside>
+    <div><strong>种植安排与能力覆盖</strong>可为种植组设置最低能力人数。仔仔姜和霜雪松针计入工时，产出自留。
+    <div class="farm-actions">${simButton('targets', '设置能力目标', '', 'reset')}
+    ${level >= 21 && draft.plots[0].length === 40 && draft.plots[1].length === 20 ? simButton('starfrost', '载入星霜混种样例', '', 'reset') : ''}</div></div></aside>
     <p class="hint">选中作物后点击地块换种，再次点击可清空。</p>
     <label class="water"><input type="checkbox" id="water" ${draft.water ? 'checked' : ''}> 自动浇水</label>${plots(0, r)}${plots(1, r)}${farmBoard(r.farm, true)}`
   if (sub === 'machines') return machineBoard(r)
@@ -708,6 +772,7 @@ function paintSim() {
     return draft.staff[i] && skipped.length ? [pets[draft.ids[i]].name] : []
   })
   const notes = [
+    ...r.farm.gaps.map((gap) => '种植覆盖目标 · ' + gap),
     ...[...r.farm.blocked].map(
       ([key, missing]) => items[GUIDE.crops[key].id] + ' 缺' + missing.join('、') + '，请调整种植组',
     ),
@@ -755,6 +820,10 @@ function simAction(action, b) {
   const i = +b.dataset.index
   if (['assign', 'staff', 'confirm'].includes(action)) farmUndo = null
   switch (action) {
+    case 'starfrost':
+      return farmSettings(true)
+    case 'targets':
+      return farmSettings(false)
     case 'catalog':
       return machineCatalog(i)
     case 'retry':
