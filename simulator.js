@@ -336,9 +336,32 @@ function farmInput(plan, run, config, rv, mode) {
 let draft,
   sub = 'plots',
   brush = [0, 0],
-  lastDraft
+  lastDraft,
+  samplePreview = null
 const simKey = () =>
   (preferGrowers ? 'farm7:' : 'draft7:') + level + ':' + Number(rainbow) + (choice ? ':' + choice : '')
+function beginSamplePreview(targets) {
+  if (samplePreview) return
+  samplePreview = { draft, plan: p, brush, undo: farmUndo }
+  draft = { ...structuredClone(draft), plots: starfrostPlots(), farmTargets: targets }
+  brush = draft.plots.map((row) => row[0])
+  farmUndo = null
+}
+function endSamplePreview(apply = false) {
+  if (!samplePreview) return
+  const previewDraft = draft
+  const previewBrush = brush
+  draft = samplePreview.draft
+  p = samplePreview.plan
+  brush = samplePreview.brush
+  farmUndo = samplePreview.undo
+  samplePreview = null
+  if (apply) {
+    draft.plots = previewDraft.plots
+    draft.farmTargets = previewDraft.farmTargets
+    brush = previewBrush
+  }
+}
 // Old drafts stored all generators in one row. Insert the new rows at the
 // preset indices, before any ordinary or custom growers, keeping their edits.
 function migrateDevices(plan, state) {
@@ -406,7 +429,7 @@ function simView() {
   }
   return `<div class="studio"><section class="panel board">
   <div class="head"><h2>${ic('layout-grid', 21)}模拟配置</h2>${btn('sim-reset', '恢复推荐', 'reset')}</div>
-  <div class="sub"></div><div id="editor"></div></section>
+  <div id="sample-preview"></div><div class="sub"></div><div id="editor"></div></section>
   <aside id="projection"></aside></div>`
 }
 function simButton(action, label, extra = '', cls = '') {
@@ -468,13 +491,13 @@ function farmSettings(loadPlots) {
     loadPlots ? '星霜混种 · 40 块农田和 20 块林地' : '种植组能力目标',
     `<form id="farm-settings">
     ${loadPlots ? `<p>农田 · 快速龙舌兰 30、优质土豆 4、棉花 1、甘蔗 1、仔仔姜 4。<br>林地 · 可可 10、快速椰子 5、快速柠檬 1、霜雪松针 4。</p>
-    <p>替换本档种植布局，保留设备和人员。示例需要暗系收割 9 块、草系采集 51 块。活动作物计入工时，收获自留。</p>` : ''}
+    <p>先用临时布局试算，不覆盖本档。点「应用样例」才保存地块与能力目标。示例需要暗系收割 9 块、草系采集 51 块。活动作物计入工时，收获自留。</p>` : ''}
     <p>填希望能参与每项工作的最少只数。兼岗须有剩余工时，同一只可以覆盖多项。填 0 只检查工时，没有对应工序的目标暂不生效。</p>
     ${Object.keys(starfrostTargets).map((skill) =>
       `<label class="model">${skill}系 · ${farmLabels[skill]}<input type="number" min="0" max="${p.cap}" required name="${skill}" value="${targets[skill] || 0}"></label>`
     ).join('')}
     <p class="hint">样例根据一次游戏需求估算，假设土 10 扣除 2 座人工矿山、水 12 扣除 4 口人工水井，草 8 和暗 2 都留给种植。其他设施或布局请按实际调整。目标只约束推荐，应用换班后才会变更人数和住宅收益。</p>
-    <div class="farm-actions"><button class="primary" type="submit">${loadPlots ? '替换地块并试算' : '更新推荐'}</button>
+    <div class="farm-actions"><button class="primary" type="submit">${loadPlots ? '开始试算' : '更新推荐'}</button>
     <button class="reset" type="button" id="farm-clear">目标清零</button></div></form>`,
   )
   const form = $('#farm-settings')
@@ -483,13 +506,12 @@ function farmSettings(loadPlots) {
   }
   form.onsubmit = (e) => {
     e.preventDefault()
-    draft.farmTargets = Object.fromEntries([...new FormData(form)].map(([k, v]) => [k, Number(v)]))
-    if (loadPlots) {
-      draft.plots = starfrostPlots()
-      brush = draft.plots.map((row) => row[0])
-    }
+    const values = Object.fromEntries([...new FormData(form)].map(([k, v]) => [k, Number(v)]))
+    if (loadPlots) beginSamplePreview(values)
+    else draft.farmTargets = values
     dialog.close()
     paintSim()
+    if (loadPlots) $('[data-action="sim-sampleCancel"]')?.focus()
   }
 }
 let farmUndo = null,
@@ -721,7 +743,7 @@ function rows(r) {
     return `<aside class="event-seed-note">${ic('sprout', 21)}
     <div><strong>种植安排与能力覆盖</strong>可为种植组设置最低能力人数。仔仔姜和霜雪松针计入工时，产出自留。
     <div class="farm-actions">${simButton('targets', '设置能力目标', '', 'reset')}
-    ${level >= 21 && draft.plots[0].length === 40 && draft.plots[1].length === 20 ? simButton('starfrost', '载入星霜混种样例', '', 'reset') : ''}</div></div></aside>
+    ${!samplePreview && level >= 21 && draft.plots[0].length === 40 && draft.plots[1].length === 20 ? simButton('starfrost', '试算星霜混种样例', '', 'reset') : ''}</div></div></aside>
     <p class="hint">选中作物后点击地块换种，再次点击可清空。</p>
     <label class="water"><input type="checkbox" id="water" ${draft.water ? 'checked' : ''}> 自动浇水</label>${plots(0, r)}${plots(1, r)}${farmBoard(r.farm, true)}`
   if (sub === 'machines') return machineBoard(r)
@@ -737,6 +759,13 @@ function paintSim() {
   const r = simulate(p, draft, GUIDE.crops),
     h = draft.duration
   const diff = Math.round((r.net - p.net) * h) || 0
+  $('[data-action="sim-reset"]').disabled = Boolean(samplePreview)
+  $('#sample-preview').innerHTML = samplePreview
+    ? `<aside class="event-seed-note">${ic('sprout', 21)}<div><strong>正在试算星霜混种样例</strong>
+    退出或刷新会保留原配置。应用只保存试算地块和能力目标，不保存临时换班或设备调整。
+    <div class="farm-actions">${simButton('sampleApply', '应用样例', '', 'primary')}
+    ${simButton('sampleCancel', '退出试算', '', 'reset')}</div></div></aside>`
+    : ''
   $('.sub').innerHTML = [
     ['plots', '种植区'],
     ['machines', '生产设备'],
@@ -812,16 +841,25 @@ function paintSim() {
   ${level >= 12 ? `<div class="checks"><span>用电 / 供电</span><b>${num(r.grid.load)} / ${num(r.grid.supply)} W</b></div>` : ''}
   <div class="checks"><span>工作伊莫（含搬运）</span><b>${total(draft.staff) + p.haul} / ${p.cap}</b></div>
   ${notes.length ? `<div class="warnings">${notes.map((t) => '<div>' + t + '</div>').join('')}</div>` : '<p class="ok">当前配比可满足计划用料</p>'}
-  <p class="hint">修改已自动保存。切换等级或阵容会分别保留配置。</p>
+  <p class="hint">${samplePreview ? '当前为临时试算，尚未保存。' : '修改已自动保存。切换等级或阵容会分别保留配置。'}</p>
   ${simButton('math', '查看模拟规则 ' + ic('info', 15), '', 'reset')}</section>`
-  storage.set(simKey(), JSON.stringify(draft))
+  if (!samplePreview) storage.set(simKey(), JSON.stringify(draft))
 }
 function simAction(action, b) {
   const i = +b.dataset.index
   if (['assign', 'staff', 'confirm'].includes(action)) farmUndo = null
   switch (action) {
     case 'starfrost':
-      return farmSettings(true)
+      if (!samplePreview) return farmSettings(true)
+      return
+    case 'sampleApply':
+    case 'sampleCancel':
+      if (!samplePreview) return
+      endSamplePreview(action === 'sampleApply')
+      sub = 'plots'
+      paintSim()
+      $('[data-action="sim-starfrost"]')?.focus({ preventScroll: true })
+      return
     case 'targets':
       return farmSettings(false)
     case 'catalog':
@@ -888,6 +926,7 @@ function simAction(action, b) {
       draft.duration = i
       break
     case 'reset':
+      if (samplePreview) return
       return modal(
         '恢复推荐配置',
         '<p>这会替换当前等级、当前阵容的模拟配置，其他方案会保留。</p>' +

@@ -208,6 +208,7 @@ function production() {
     }</section>`
 }
 function render() {
+  endSamplePreview()
   const page = location.hash.slice(1).split('/')[0]
   view = Object.hasOwn(views, page) ? page : 'plan'
   p = selectPlan()

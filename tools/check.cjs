@@ -523,6 +523,80 @@ assert.equal(starYield(18, defaults, 21).daily, 2160)
 for (const skill of ['水', '草', '土', '暗']) assert(crew.some((m) => GUIDE.pets[m.id].skills[skill]))
 console.log(growersChecked, 'ordinary field plans and RV21 coverage validated')
 
+// Run the simulator entry point with in-memory browser storage and a minimal DOM.
+{
+  const disk = new Map()
+  const files = ['symbols.js', 'guide-data.js', 'homeland.js', 'machine-data.js', 'machines.js', 'simulator.js', 'app.js']
+  const launch = () => {
+    const elements = new Map()
+    const context = {
+      community: null,
+      location: { hash: '#sim' },
+      document: {
+        addEventListener() {},
+        querySelectorAll: () => [],
+        querySelector(selector) {
+          if (['#auto-farm', '#ready', '#machine-search'].includes(selector)) return null
+          if (!elements.has(selector)) elements.set(selector, { focus() {}, showModal() {}, close() {} })
+          return elements.get(selector)
+        },
+      },
+      localStorage: { getItem: (key) => disk.get(key) ?? null, setItem: (key, value) => disk.set(key, String(value)) },
+      window: { addEventListener() {} },
+      clearTimeout() {},
+      structuredClone,
+      FormData: class {
+        *[Symbol.iterator]() {
+          yield* [['土', '6'], ['水', '8'], ['草', '8'], ['暗', '2']]
+        }
+      },
+    }
+    vm.createContext(context)
+    vm.runInContext(files.map(read).join('\n;\n'), context)
+    return (code) => vm.runInContext(code, context)
+  }
+
+  let page = launch()
+  const saved = () => JSON.parse(page('storage.get(simKey())'))
+  const start = () => page("simAction('starfrost', { dataset: {} }); $('#farm-settings').onsubmit({ preventDefault() {} })")
+  const edit = () => {
+    const staffIndex = page('draft.staff.findIndex((n) => n > 0)')
+    assert(staffIndex >= 0)
+    page(`simAction('qty', { dataset: { index: '0', delta: '1' } });
+      simAction('staff', { dataset: { index: '${staffIndex}', delta: '-1' } });
+      simAction('time', { dataset: { index: '8' } });
+      draft.plots[0][0] = 0; paintSim()`)
+  }
+  page("draft.plots[0][0] = draft.plots[0][1] = 0; draft.farmTargets = { 土: 3 }; draft.qty[0]++; draft.staff[0] = 0; paintSim()")
+  const original = saved()
+  start()
+  assert.match(page("$('#sample-preview').innerHTML"), /应用样例/)
+  assert.deepEqual(saved(), original)
+  page("simAction('sampleCancel', { dataset: {} })")
+  assert.deepEqual(saved(), original)
+  start()
+  edit()
+  assert.deepEqual(saved(), original)
+  page = launch()
+  assert.equal(page('samplePreview'), null)
+  assert.deepEqual(saved(), original)
+  start()
+  page("location.hash = '#plan'; refresh(); location.hash = '#sim'; refresh()")
+  assert.equal(page('samplePreview'), null)
+  assert.deepEqual(saved(), original)
+  start()
+  edit()
+  const preview = JSON.parse(page('JSON.stringify(draft)'))
+  for (const field of ['qty', 'staff', 'duration']) assert.notDeepEqual(preview[field], original[field])
+  const { plots, farmTargets } = preview
+  assert.notDeepEqual(plots, original.plots)
+  assert.notDeepEqual(farmTargets, original.farmTargets)
+  page("simAction('sampleApply', { dataset: {} })")
+  page = launch()
+  assert.deepEqual(saved(), { ...original, plots, farmTargets })
+  console.log('Starfrost preview, cancel, reload, navigation and selective apply validated')
+}
+
 async function checkMix() {
   const engine = require('../assets/solver/highs.js')
   const wasm = Buffer.from(require('../assets/solver/highs-wasm.js'), 'base64')
