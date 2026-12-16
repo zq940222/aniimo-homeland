@@ -88,6 +88,19 @@ for (let rv = 2; rv <= 22; rv++)
       for (const sale of initial.sales) assert(sale.coin > 0)
       const generators = plan.devices.find((d) => d.zone === '供电')?.staff || []
       assert(!plan.lines.some((l) => l.staff.some((i) => generators.includes(i))))
+      const rare = plan.members.filter((m) => m.id === 1029301)
+      assert(rare.reduce((sum, m) => sum + m.count, 0) <= 1, 'Duplicate rainbow 疾雷耶 at RV' + rv)
+      if (mode) {
+        for (const d of plan.devices) {
+          const crew = d.staff.map((i) => plan.members[i])
+          if (d.zone === '供电') {
+            assert(crew.every((m) => m.count === 1))
+            const prisms = crew.filter((m) => GUIDE.pets[m.id].prism).map((m) => m.id)
+            assert.equal(new Set(prisms).size, prisms.length)
+            assert.equal(initial.grid.efficiency, 1.2)
+          } else assert(crew.every((m) => !GUIDE.pets[m.id].prism))
+        }
+      }
       if (rv === 22)
         for (const next of [23, 24, 25]) {
           const late = transitionPlan(plan, next)
@@ -287,6 +300,11 @@ assert.equal(grid.load, 2490)
 assert.equal(grid.supply, 3000)
 assert.equal(grid.efficiency, 1.2)
 const gen = balanced.devices.find((d) => d.zone === '供电').staff[0]
+const { generatorSwap, migrateDevices } = vm.runInContext('({generatorSwap,migrateDevices})', sandbox)
+assert.equal(grid.generatorCrew.length, 2)
+assert.equal(new Set(grid.generatorCrew.map((g) => g.id)).size, 2)
+assert.equal(generatorSwap(balanced, grid, gen, 1014302).efficiency, 1.2)
+near(generatorSwap(balanced, grid, gen, 1003300).efficiency, (1500 + 9000 / 7) / 2490)
 const prismChoices = vm.runInContext('prismChoices', sandbox)
 for (const [name, skill, count] of [
   ['水井', '水', 9],
@@ -310,7 +328,7 @@ for (const [name, skill, count] of [
     const result = simulate(source, trial, GUIDE.crops)
     assert(Number.isFinite(result.net))
     if (name === '噼啪发电机') {
-      assert.equal(result.grid.supply, grid.generators * source.supply[GUIDE.pets[id].skills.电 - 1])
+      assert.equal(result.grid.supply, 1500 + source.supply[GUIDE.pets[id].skills.电 - 1])
       assert.equal(result.grid.efficiency, Math.min(1.2, result.grid.supply / grid.load))
     }
   }
@@ -321,6 +339,28 @@ assert.equal(calc().grid.residents, 19)
 assert.equal(calc().grid.efficiency, 1500 / 2490)
 assert(calc().net < balanced.net)
 state.staff[gen]++
+const starConfig = vm.runInContext('starConfig', sandbox)
+const maximum = starConfig(new Map())
+assert.equal(maximum.maximum, true)
+const fullHome = starYield(20, maximum, 21, 4)
+assert.equal(fullHome.both, 20)
+assert.equal(fullHome.daily, 5400)
+assert.equal(fullHome.maxPotential, 5400)
+assert.equal(starYield(28, maximum, 21).daily, 7560)
+assert.equal(starYield(10, maximum, 7).maxPotential, 0)
+const smallJar = starYield(13, maximum, 8)
+assert.equal(smallJar.maxPotential, 3510)
+assert.equal(smallJar.maxDaily, 1620)
+assert.equal(smallJar.daily, 1620)
+assert.equal(smallJar.minCollections, 3)
+assert.equal(starYield(13, { ...maximum, collections: 3 }, 8).daily, 3510)
+const saved = new Map([['both', '12'], ['occupants', '12']])
+assert.equal(starYield(20, starConfig(saved), 21).daily, 3240)
+assert.equal(starYield(20, starConfig(saved), 21).maxDaily, 5400)
+saved.set('mode', 'maximum')
+assert.equal(starYield(20, starConfig(saved), 21).daily, 5400)
+assert.equal(starYield(20, starConfig(new Map([['mode', 'custom']])), 21).daily, 2400)
+assert.equal(starYield(20, starConfig(new Map([['occupants', '0']])), 21).daily, 0)
 const defaults = { both: 0, single: 0, base: 120 }
 const shinyHome = { ...defaults, both: 12, occupants: 12 }
 const measured = starYield(20, shinyHome, 21)
@@ -418,6 +458,30 @@ for (const [rv, plans] of Object.entries(GUIDE.plans)) {
 }
 assert.equal(growersChecked, checked)
 const improved = ordinaryFields(balanced)
+for (const plan of [balanced, improved, ordinaryFields(GUIDE.options[21][1][0])]) {
+  const [first, ...extra] = plan.devices.find((d) => d.zone === '供电').staff
+  const old = fresh(plan)
+  delete old.separateGenerators
+  old.ids = plan.members.map((m) => m.previousId || m.id)
+  old.staff[first] = 1 + extra.length
+  for (const i of [...extra].reverse()) {
+    old.ids.splice(i, 1)
+    old.staff.splice(i, 1)
+  }
+  const custom = structuredClone(old)
+  custom.ids[first] = 1014301
+  custom.staff[first]--
+  custom.types[custom.staff.length - 1] = 'ESTJ'
+  migrateDevices(plan, old)
+  assert.deepEqual(old, fresh(plan))
+  migrateDevices(plan, custom)
+  migrateDevices(plan, custom)
+  const lastOldIndex = plan.members.findLastIndex((_, i) => !extra.includes(i))
+  assert.equal(custom.types[lastOldIndex], 'ESTJ')
+  assert.equal(custom.staff[extra.at(-1)], 0)
+  assert.equal(allocation(plan, custom).generators, extra.length)
+  assert([first, ...extra].every((i) => custom.ids[i] === 1014301))
+}
 assert.equal(improved.freed, 2)
 assert.equal(allocation(improved).residents, 20)
 const crew = improved.members.filter((m) => m.farm)
@@ -464,6 +528,9 @@ async function checkMix() {
     return { ...run, stars: residential(run.grid, conf, rv), result }
   }
   const baseState = fresh(improved)
+  const full = test(improved, baseState, 21, 'stars', maximum)
+  assert.equal(full.stars.daily, full.grid.residents * 270)
+  assert(full.stars.daily >= 5400)
   const best = test(improved, baseState, 21)
   const fast = test(improved, baseState, 21, 'time')
   const capped = test(improved, baseState, 21, 'stars', { ...config, occupants: 10, jar: 300 })

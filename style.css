@@ -1791,6 +1791,13 @@ body:has(dialog[open]) {
   color: var(--muted);
   cursor: default;
 }
+#housing-roster {
+  min-width: 0;
+  border: 0;
+  padding: 0;
+  margin: 0;
+}
+.star-limit,
 #star-preview {
   display: block;
   margin-top: 14px;
@@ -1801,6 +1808,7 @@ body:has(dialog[open]) {
   font-size: 14px;
   line-height: 1.65;
 }
+.star-limit b,
 #star-preview::first-line {
   font-weight: 700;
   color: var(--green);

@@ -10,6 +10,7 @@ function fresh(plan) {
   })
   return {
     plots,
+    separateGenerators: true,
     ids: plan.members.map((m) => m.id),
     qty: plan.lines.map((l) => l.qty),
     staff: plan.members.map((m) => m.count),
@@ -298,7 +299,13 @@ function farmInput(plan, run, config, rv, mode) {
     candidates,
     cap,
     carry,
-    housing: { ...config, enabled: rv >= 8, jar: config.jar || jarCapacity(rv) },
+    housing: {
+      ...config,
+      // The optimizer may free more seats than the current roster has.
+      both: config.maximum ? cap : config.both,
+      enabled: rv >= 8,
+      jar: config.jar || jarCapacity(rv),
+    },
     mode,
   }
 }
@@ -309,6 +316,30 @@ let draft,
   lastDraft
 const simKey = () =>
   (preferGrowers ? 'farm7:' : 'draft7:') + level + ':' + Number(rainbow) + (choice ? ':' + choice : '')
+// Old drafts stored all generators in one row. Insert the new rows at the
+// preset indices, before any ordinary or custom growers, keeping their edits.
+function migrateDevices(plan, state) {
+  if (state?.separateGenerators || !plan.matched || !Array.isArray(state?.staff) || !Array.isArray(state.ids)) return
+  const [first, ...extra] = plan.devices.find((d) => d.zone === '供电')?.staff || []
+  if (state.staff.length + extra.length !== plan.members.length) return
+  if (extra.length) {
+    const n = state.staff[first]
+    state.staff[first] = Math.min(n, 1)
+    extra.forEach((index, j) => {
+      state.staff.splice(index, 0, Number(n > j + 1))
+      state.ids.splice(index, 0, state.ids[first])
+      if (state.types) {
+        const shifted = {}
+        for (const [key, type] of Object.entries(state.types)) shifted[+key >= index ? +key + 1 : key] = type
+        state.types = shifted
+      }
+    })
+  }
+  plan.members.forEach((m, i) => {
+    if (m.previousId && state.ids[i] === m.previousId) state.ids[i] = m.id
+  })
+  state.separateGenerators = true
+}
 function simView() {
   const data = fresh(p)
   try {
@@ -330,6 +361,7 @@ function simView() {
         g.count <= p.cap,
     )
   const saved = valid ? farmPlan(p, groups) : p
+  migrateDevices(saved, draft)
   if (
     (groups != null && !valid) ||
     !draft?.plots ||
@@ -505,7 +537,7 @@ function compareFarms() {
  ${mixed.length ? `<p>兼岗协助 · ${mixed.map((w) => pets[w.id].name + ' × ' + w.count + '（' + duties(w) + '）').join('、')}</p>` : ''}
  <div class="mix-income"><span>${img(1010)}日净收入 ${short(trial.net * 24)}<small>较当前 ${delta(net)} 币</small></span>
  ${level >= 8 ? `<span>${img(1011)}入住 ${stars.seats} 只 · ${num(stars.daily, 1)} 星<small>较当前 ${delta(stars.daily - prior.daily, 1)} 星 / 天</small></span>` : ''}</div>
- ${level >= 8 ? `<p>${conf.limited ? `共用虹光 ${conf.pool + conf.dual} 只。${loss ? '同等住宅名额下，派去种地少产 ' + num(loss, 1) + ' 星 / 天。' : '这套分工不损失住宅加成。'}` : '未填共用虹光数量，暂不限虹光，不计其住宅加成。可在住宅设置中填写。'}</p>` : ''}
+ ${level >= 8 ? `<p>${conf.maximum ? '按虹光闪耀住满计算，种植使用的虹光另计。可在住宅设置中自定义阵容。' : conf.limited ? `共用虹光 ${conf.pool + conf.dual} 只。${loss ? '同等住宅名额下，派去种地少产 ' + num(loss, 1) + ' 星 / 天。' : '这套分工不损失住宅加成。'}` : '未填共用虹光数量，暂不限虹光，不计其住宅加成。可在住宅设置中填写。'}</p>` : ''}
  ${net < -0.5 ? '<p class="farm-warn">模拟净收入下降，请先核对种子支出和加工余量。</p>' : ''}
  <div class="farm-actions">${unchanged ? '<strong>当前模拟已采用</strong>' : simButton('farmApply', '应用到模拟器', `data-index="${index}"`, 'primary')}
  ${farmUndo?.key === simKey() ? simButton('farmUndo', '撤销换班', '', 'reset') : ''}</div>
@@ -887,11 +919,16 @@ function alternatives(m) {
 function chooseWorker(i) {
   const m = p.members[i]
   const generator = p.devices.some((d) => d.zone === '供电' && d.staff.includes(i))
+  const grid = generator && allocation(p, draft)
   const preview = (id) => {
     const skills = m.jobs.map((j) => j + ' Lv.' + pets[id].skills[j]).join(' · ')
     if (generator) {
       const watts = p.supply[pets[id].skills.电 - 1]
-      return skills + ' · ' + num(watts, 1) + ' W/台 · 本组 ' + num(watts * draft.staff[i], 1) + ' W'
+      const next = generatorSwap(p, grid, i, id)
+      const effect = !draft.staff[i] ? '本组未上岗' : !grid.load ? '暂无用电' :
+        '全家园 ' + num(next.efficiency * 100, 2) + '% · ' +
+        (next.efficiency + 1e-9 >= grid.efficiency ? '效率不降' : '效率下降')
+      return skills + ' · ' + num(watts, 1) + ' W/台 · ' + effect
     }
     if (!m.farm) return skills
     const ids = [...draft.ids]
@@ -908,7 +945,9 @@ function chooseWorker(i) {
   const groups = fieldOnly(m) || !rainbow ? [false, true] : [true, false]
   const content = groups
     .map((prism) => {
+      const occupied = (id) => prism && draft.ids.some((other, j) => j !== i && draft.staff[j] && other === id)
       const choices = ids.filter((id) => pets[id].prism === prism)
+        .sort((a, b) => Number(occupied(a)) - Number(occupied(b)))
       if (!choices.length) return ''
       return (
         `<h3>${prism ? '虹光伊莫' : '普通及其他形态'} · ${choices.length} 种</h3>` +
@@ -917,7 +956,7 @@ function chooseWorker(i) {
             simButton(
               'assign',
               face(id) +
-                `<span class="petinfo"><strong>${pets[id].name} · ${pets[id].form}${id === m.id ? '<em>推荐</em>' : ''}</strong>${trait(i, id, true, draft)}
+                `<span class="petinfo"><strong>${pets[id].name} · ${pets[id].form}${occupied(id) ? '<em>已在其他岗位</em>' : id === m.id ? '<em>推荐</em>' : ''}</strong>${trait(i, id, true, draft)}
       <span>${preview(id)}</span></span>${draft.ids[i] === id ? ic('check') : ''}`,
               `data-index="${i}" data-id="${id}"`,
               'member',

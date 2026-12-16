@@ -12,10 +12,11 @@ function addWorkers(guide) {
   for (const p of atlas.pets)
     for (const f of p.forms) {
       if (guide.pets[f.id]) guide.icons[f.id] ??= '../atlas/' + p.art
+      const support = f.form === '基础' && (f.home.电 >= 3 || f.home.光 >= 3)
       if (
         p.preview ||
         guide.pets[f.id] ||
-        (f.form !== '虹光' &&
+        (!support && f.form !== '虹光' &&
           !skills.some((s) => f.home[s] >= 3) &&
           skills.filter((s) => f.home[s] >= 2).length < 2)
       )
@@ -27,11 +28,59 @@ function addWorkers(guide) {
         prism: f.form === '虹光',
         family: +p.family,
         fixed: '',
-        // Ordinary supplements remain limited to dedicated field work.
-        grower: f.form === '虹光' ? undefined : true,
+        grower: f.form === '虹光' || support ? undefined : true,
       }
       guide.icons[f.id] = '../atlas/' + p.art
     }
+}
+// These dedicated posts have no production shifts or personality bonuses.
+// Climate depends on staff count. Electricity depends on the whole grid.
+function assignDevices({ pets }, plan) {
+  if (!plan.matched) return
+  const candidates = Object.keys(pets).map(Number).filter((id) => !pets[id].grower)
+  const gen = plan.devices.find((d) => d.zone === '供电')
+  const posts = new Set(plan.devices.flatMap((d) => d.staff))
+  for (const i of posts) {
+    const m = plan.members[i]
+    if (m.farm || m.jobs.length !== 1 || plan.lines.some((l) => l.staff.includes(i)))
+      throw Error('Expected dedicated device staff')
+    if (gen?.staff.includes(i)) continue
+    const [[skill, min, family]] = m.requirements
+    const basic = candidates.find((id) => pets[id].form === '基础' && !family && pets[id].skills[skill] >= min)
+    if (basic) {
+      m.previousId = m.id
+      m.id = basic
+    }
+  }
+  if (!gen) return
+  const first = gen.staff[0]
+  const original = plan.members[first]
+  if (gen.staff.length !== 1 || original.count !== gen.count) throw Error('Unexpected generator group')
+  const watts = (id) => plan.supply[pets[id].skills.电 - 1]
+  const load = plan.lines.reduce((sum, l) => sum + l.watts * l.qty, 0)
+  const target = Math.min(1.2 * load, gen.count * watts(original.id))
+  const eligible = candidates.filter((id) => pets[id].skills.电 >= original.requirements[0][1])
+  const regular = eligible
+    .filter((id) => !pets[id].prism)
+    .sort((a, b) => watts(b) - watts(a) || Number(pets[b].form === '基础') - Number(pets[a].form === '基础'))[0]
+  if (!regular) throw Error('Missing regular generator candidate')
+  const used = new Set(plan.members.filter((_, i) => i !== first).map((m) => m.id))
+  const prisms = eligible
+    .filter((id) => pets[id].prism && !used.has(id) && watts(id) >= watts(original.id))
+    .sort((a, b) => Number(b === original.id) - Number(a === original.id))
+  // Keep the minimum number of top-tier workers. Never repeat a rainbow
+  // generator operator, including one already assigned to another station.
+  const crew = Array(gen.count).fill(regular)
+  for (let i = 0; crew.reduce((sum, id) => sum + watts(id), 0) + 1e-6 < target; i++) {
+    if (!prisms[i] || i >= gen.count) throw Error('Cannot meet the power target with distinct workers')
+    crew[i] = prisms[i]
+  }
+  // Append extra rows so line and field indices remain valid.
+  gen.staff = crew.map((id, j) => {
+    const index = j ? plan.members.length : first
+    plan.members[index] = { ...original, previousId: original.id, id, count: 1 }
+    return index
+  })
 }
 function planFields(highs, guide, p) {
   const remove = [],
@@ -151,5 +200,8 @@ module.exports = async function (guide, root) {
   })
   for (const [rv, pair] of Object.entries(guide.plans))
     for (const [mode, base] of pair.entries())
-      for (const p of [base, ...(guide.options[rv]?.[mode] || [])]) p.fields = planFields(highs, guide, p)
+      for (const p of [base, ...(guide.options[rv]?.[mode] || [])]) {
+        assignDevices(guide, p)
+        p.fields = planFields(highs, guide, p)
+      }
 }
