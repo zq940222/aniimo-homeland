@@ -37,6 +37,8 @@ async function go() {
         cap: L.cap,
         modules: L.modules,
         haulers: 1,
+        // Food comes from outside the plan. feed:false would apply the starvation penalty.
+        homeAniimo: 0,
         fastRv: rv + 1,
         keep: {
           [rv >= 7 ? 150003 : rv >= 5 ? 150002 : 150001]: 24,

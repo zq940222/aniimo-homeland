@@ -73,6 +73,8 @@ for (let rv = 2; rv <= 22; rv++)
       const state = fresh(plan),
         run = () => simulate(plan, state, GUIDE.crops)
       const initial = run()
+      assert(plan.lines.every((line) => !('food' in line) && !('ration' in line)))
+      near(plan.lines.reduce((sum, l) => sum + l.sale, 0) - plan.seed, plan.net)
       assert(Math.abs(initial.net - plan.net) < 0.001, 'Income mismatch at ' + rv)
       const goal = upgradeProgress(initial, rv + 1, emptyInventory)
       assert(goal.hours > 0 && Number.isFinite(goal.hours))
@@ -92,7 +94,8 @@ for (let rv = 2; rv <= 22; rv++)
           const r = simulate(late, fresh(late), GUIDE.crops)
           assert.equal(late.cap, 25 + next)
           near(r.net, late.net)
-          assert(r.net < initial.net && !r.warnings.length)
+          near(r.net, initial.net)
+          assert(!r.warnings.length)
           assert.equal(r.grid.residents, initial.grid.residents + next - 22)
           const progress = upgradeProgress(r, next + 1, emptyInventory)
           if (next === 25) assert.equal(progress, null)
@@ -107,6 +110,19 @@ for (let rv = 2; rv <= 22; rv++)
         assert(w.tasks.every((t) => w.skills[t.skill] > 0))
       }
       assert.equal(initial.grid.generators, plan.devices.find((d) => d.zone === '供电')?.count || 0)
+      for (const name of ['升温炉', '冷却装置', '日光灯']) {
+        const devices = plan.devices.filter((d) => d.name === name)
+        const expected = devices.reduce((sum, d) => sum + d.count, 0)
+        assert.equal(initial.grid.climateStaff[name], expected, name + ' at ' + rv)
+        if (expected) {
+          const index = devices[0].staff[0]
+          state.staff[index]--
+          const reduced = allocation(plan, state)
+          assert.equal(reduced.climateStaff[name], expected - 1)
+          assert.equal(reduced.residents, initial.grid.residents + 1)
+          state.staff[index]++
+        }
+      }
       assert.equal(initial.grid.working + initial.grid.residents, plan.cap)
       for (const mode of ['match', 'none']) {
         state.personality = mode
@@ -197,10 +213,20 @@ const balanced = GUIDE.options[21][1][1],
   state = fresh(balanced)
 const run21 = (draft) => simulate(balanced, draft, GUIDE.crops)
 const supplies21 = run21(state)
+assert.equal(state.plots[0].includes(4020055), false)
+assert.equal(state.plots[0].filter((key) => key === 4020081).length, 36)
+assert(balanced.lines.filter((l) => l.key === 4020081).every((l) => l.zone === '炎热 +2'))
+// A manually planted rice plot with no processing demand is entirely saleable.
+const rice = fresh(balanced)
+rice.plots[0].fill(0)
+rice.plots[0][0] = 4020055
+const riceRun = run21(rice)
+near(riceRun.outputs.find((o) => o.key === 4020055).rate, 158)
+near(riceRun.sales.find((sale) => +sale.id === 4001003).coin, 158 * 10)
 near(supplies21.byproducts[4001064], 4880)
-near(supplies21.byproducts[4001065], 4065.6)
+near(supplies21.byproducts[4001065], 4300.8)
 near(supplies21.stock[4010172], 508.235294118 / (8 * 8 * 4))
-near(supplies21.stock[4010177], 508.2 / 256)
+near(supplies21.stock[4010177], 508.235294118 / 256)
 const stocked = (k) => (k.endsWith('-1') ? 1e9 : null)
 assert.equal(upgradeProgress(supplies21, 22, stocked).hours, 0)
 near(upgradeProgress(supplies21, 22, emptyInventory).hours, 1320 / supplies21.stock[4010177])
@@ -255,10 +281,10 @@ const calc = () => simulate(balanced, state, GUIDE.crops)
 const grid = calc().grid
 assert.equal(allocation(p).residents, 1)
 assert.equal(grid.working, 28)
-assert.equal(grid.generators, 3)
+assert.equal(grid.generators, 2)
 assert.equal(grid.residents, 18)
-assert.equal(grid.load, 2805)
-assert.equal(grid.supply, 4500)
+assert.equal(grid.load, 2490)
+assert.equal(grid.supply, 3000)
 assert.equal(grid.efficiency, 1.2)
 const gen = balanced.devices.find((d) => d.zone === '供电').staff[0]
 const prismChoices = vm.runInContext('prismChoices', sandbox)
@@ -284,7 +310,7 @@ for (const [name, skill, count] of [
     const result = simulate(source, trial, GUIDE.crops)
     assert(Number.isFinite(result.net))
     if (name === '噼啪发电机') {
-      assert.equal(result.grid.supply, 3 * source.supply[GUIDE.pets[id].skills.电 - 1])
+      assert.equal(result.grid.supply, grid.generators * source.supply[GUIDE.pets[id].skills.电 - 1])
       assert.equal(result.grid.efficiency, Math.min(1.2, result.grid.supply / grid.load))
     }
   }
@@ -292,10 +318,20 @@ for (const [name, skill, count] of [
 console.log('RV21 rainbow alternatives, saved assignments and generator output validated')
 state.staff[gen]--
 assert.equal(calc().grid.residents, 19)
-assert.equal(calc().grid.efficiency, 3000 / 2805)
+assert.equal(calc().grid.efficiency, 1500 / 2490)
 assert(calc().net < balanced.net)
 state.staff[gen]++
 const defaults = { both: 0, single: 0, base: 120 }
+const shinyHome = { ...defaults, both: 12, occupants: 12 }
+const measured = starYield(20, shinyHome, 21)
+assert.equal(measured.both, 12)
+assert.equal(measured.normal, 0)
+assert.equal(measured.potential, 3240)
+assert.equal(measured.daily, 3240)
+assert.equal(collectedStars(measured, 24), 3240)
+assert.equal(starYield(10, shinyHome, 21).daily, 2700)
+assert.equal(starYield(20, { ...shinyHome, occupants: null }, 21).daily, 4200)
+assert.equal(starYield(20, { ...shinyHome, jar: 3000 }, 21).daily, 3000)
 assert.equal(starYield(17, defaults, 21).daily, 2040)
 assert.equal(starYield(17, defaults, 21).jar, 7830)
 assert.equal(starYield(17, { ...defaults, both: 2, single: 3 }, 21).daily, 2520)
@@ -445,7 +481,7 @@ async function checkMix() {
   const empty = fresh(improved)
   empty.plots.forEach((row) => row.fill(0))
   const cleared = test(improved, empty, 21)
-  assert.equal(cleared.grid.residents, 23)
+  assert.equal(cleared.grid.residents, 24)
   const bare = replant(improved, empty, [])
   for (const [key, task, other] of [
     [4020081, '采集', '收割'],

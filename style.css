@@ -1784,6 +1784,27 @@ body:has(dialog[open]) {
 .alloc-note small {
   font-size: 12px;
 }
+#only-both {
+  margin-top: 6px;
+}
+#only-both:disabled {
+  color: var(--muted);
+  cursor: default;
+}
+#star-preview {
+  display: block;
+  margin-top: 14px;
+  padding: 12px;
+  background: #eef7ed;
+  border-radius: 10px;
+  white-space: pre-line;
+  font-size: 14px;
+  line-height: 1.65;
+}
+#star-preview::first-line {
+  font-weight: 700;
+  color: var(--green);
+}
 #housing label,
 .model {
   display: flex;

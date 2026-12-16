@@ -12,9 +12,16 @@ function allocation(plan, state) {
   const efficiency = load ? Math.min(1.2, supply / load) : 0
   const working = total(plan.members.map((_, i) => count(i))) + plan.haul
   const generators = total((gen?.staff || []).map(count))
+  // Two temperature zones can draw from the same operator group.
+  const climateStaff = {}
+  for (const name of ['升温炉', '冷却装置', '日光灯']) {
+    const groups = plan.devices.filter((d) => d.name === name).flatMap((d) => d.staff)
+    climateStaff[name] = total([...new Set(groups)].map(count))
+  }
   return {
     working,
     generators,
+    climateStaff,
     residents: plan.cap - working,
     farmPrisms: total(plan.members.map((m, i) => (fieldOnly(m) && GUIDE.pets[id(i)].prism ? count(i) : 0))),
     electric,
@@ -140,24 +147,9 @@ function ordinaryFields(base) {
 let choice = 0,
   variants = []
 const preferenceKey = () => 'goal:' + level + ':' + Number(rainbow)
-// RV 23–25 keep the RV 22 layout but add one seat per level. Deduct
-// the extra food from surplus before quoting the sale and the net income.
+// RV 23–25 keep the RV 22 layout but add one seat per level.
 function transitionPlan(plan, rv) {
-  const extra = rv - 22
-  const source = plan.lines.find((l) => l.ration && l.sell >= extra * l.ration)
-  const food = extra * source.ration
-  const cost = food * source.price
-  const lines = plan.lines.map((l) =>
-    l !== source
-      ? l
-      : {
-          ...l,
-          food: l.food + food,
-          sell: l.sell - food,
-          sale: l.sale - cost,
-        },
-  )
-  return { ...plan, cap: plan.cap + extra, lines, net: plan.net - cost }
+  return { ...plan, cap: plan.cap + rv - 22 }
 }
 function selectPlan() {
   const rv = Math.min(22, level)
@@ -170,18 +162,20 @@ function selectPlan() {
   if (!variants[choice]) choice = 0
   return variants[choice]
 }
-function starConfig() {
-  const get = (key, def) => Math.max(0, Number(storage.get('star:' + key) ?? def) || 0)
+function starConfig(form) {
+  const read = (key) =>
+    form ? form.get(key) : storage.get('star:' + key + (key === 'jar' ? ':' + level : ''))
+  const get = (key, def) => Math.max(0, Number(read(key) ?? def) || 0)
   return {
-    limited: ['pool', 'dual'].some((k) => !!storage.get('star:' + k)),
+    limited: ['pool', 'dual'].some((k) => !!read(k)),
     pool: get('pool', 0),
     dual: get('dual', 0),
     both: get('both', 0),
     single: get('single', 0),
     base: get('base', 120) || 120,
-    occupants: storage.get('star:occupants') ? get('occupants', 0) : null,
+    occupants: read('occupants') ? get('occupants', 0) : null,
     collections: get('collections', 1) || 1,
-    jar: get('jar:' + level, 0),
+    jar: get('jar', 0),
   }
 }
 function paintAllocation() {
@@ -226,9 +220,10 @@ function distribution() {
    })
    .join('')}</div>
  <div class="alloc"><div><strong>${ic('zap', 16)} ${level < 12 ? '12 级解锁电力' : a.load ? `用电 ${num(a.load)} W / 发电 ${num(a.supply)} W` : '全部由伊莫工作'}</strong>
- <small>生产 ${a.working} 只，含发电 ${a.generators}、搬运 ${p.haul} ${a.load ? ' · 电力效率 ' + num(a.efficiency * 100, 1) + '%' : ''}</small></div>
+ <small>生产 ${a.working} 只，含搬运 ${p.haul} ${a.load ? ' · 电力效率 ' + num(a.efficiency * 100, 1) + '%' : ''}</small>
+ <small>已计入发电 ${a.generators} · 加热 ${a.climateStaff.升温炉} · 制冷 ${a.climateStaff.冷却装置} · 光照 ${a.climateStaff.日光灯}</small></div>
  <div><strong>${img(1011)}入住 ${stars.seats} / ${a.residents} 只 · 可收 ${num(stars.daily, 1)} 星 / 天</strong>
- <small>双加成 ${stars.both} · 单加成 ${stars.single} · 普通 ${stars.normal}${stars.daily ? ' · 约 ' + num(stars.fill, 1) + ' 小时满瓶' : ''}</small>
+ <small>虹光闪耀 ${stars.both} · 单加成 ${stars.single} · 普通 ${stars.normal}${stars.daily ? ' · 约 ' + num(stars.fill, 1) + ' 小时满瓶' : ''}</small>
  <small>理论日产 ${num(stars.potential, 1)} 星 · ${level > 22 && !conf.jar ? '参考 22 级' : ''}瓶容量 ${num(stars.jar)} · 每天收 ${stars.collections} 次${stars.daily < stars.potential ? '，满瓶损失 ' + num(stars.potential - stars.daily, 1) + ' 星' : ''}</small></div>
  ${btn('dispatch', '查看分工 ' + ic('chevron-right', 15), 'primary')}</div>
  <div class="alloc-note"><small>各档为每日估算，${p.matched ? '假设性格全匹配。' : '未计性格加成。'}${stars.shortage ? `当前专职种植还缺 ${stars.shortage} 只可调配虹光，收益按补齐后估算。` : ''}${current ? '下方人数和星数随模拟更新，上方为预设。' : conf.occupants == null ? '默认住宅派满，可在住宅设置填写实际入住数。' : '入住数受剩余名额限制。'}</small>${offset}</div></section>`
@@ -244,24 +239,50 @@ function housing() {
   modal(
     img(1011) + '住宅区祈愿星',
     `<form id="housing">
- <p>当前有 ${a.residents} 个住宅名额。按双加成、单加成、普通的顺序入住。总数留空按派满估算，填 0 表示无人入住。</p>
+ <p>当前有 ${a.residents} 个住宅名额。总数留空按派满估算，填 0 表示无人入住。未指定加成的住户按普通伊莫计算。</p>
  <label>计划入住总数（含普通）<input type="number" min="0" max="9999" step="1" name="occupants" value="${c.occupants ?? ''}" placeholder="派满"></label>
  <h3>住宅专用的加成伊莫</h3>
- ${field('both', '闪耀且虹光（×2.25）', c.both, 9999)}
+ ${field('both', '虹光闪耀（×2.25）', c.both, 9999)}
+ <button type="button" id="only-both" class="reset">只住这批虹光闪耀</button>
  ${field('single', '仅闪耀或仅虹光（×1.5）', c.single, 9999)}
+ <output id="star-preview" aria-live="polite"></output>
  <h3>种植与住宅共用的虹光</h3>
  <p class="hint">填可调配总数，含已派去专职种植的虹光。不要在上方重复填写，也不含加工或兼岗伊莫。优先派单加成去种地，余下回住宅。</p>
  ${shared('pool', '仅虹光（×1.5）')}
- ${shared('dual', '闪耀且虹光（×2.25）')}
+ ${shared('dual', '虹光闪耀（×2.25）')}
  <p class="hint">两项都留空时，推荐不限虹光数量，未填的虹光不计住宅加成。填任一项后，另一空项按 0 算。填 0 可只用普通伊莫种植。</p>
  <h3>产量与收集瓶</h3>
- ${field('base', '每只基础日产', c.base, 99999)}
+ ${field('base', '普通伊莫每只基础日产', c.base, 99999)}
  ${field('jar', '本级收集瓶容量（0 用' + (level > 22 ? ' 22 级' : '') + '参考值 ' + num(jar) + '）', c.jar, 9999999)}
  <label>每天收取次数<input type="number" min="1" max="24" required step="1" name="collections" value="${c.collections}"></label>
  <p class="hint">普通、单加成、双加成每只理论日产分别为 ${num(c.base)}、${num(c.base * 1.5, 2)}、${num(c.base * 2.25, 2)} 星。默认每天收取一次，多次按等间隔估算。满瓶后停止积累，收取后恢复。住宅区祈愿星与星落吊床产出的「星星」分开计算。</p>
  <button type="submit" class="primary">应用到各档方案</button></form>`,
   )
-  $('#housing').onsubmit = (e) => {
+  const form = $('#housing')
+  const preview = () => {
+    const config = starConfig(new FormData(form))
+    const s = residential(a, config, level)
+    const parts = [
+      ['虹光闪耀', s.both, 2.25],
+      ['单加成', s.single, 1.5],
+      ['普通', s.normal, 1],
+    ].filter(([, n]) => n)
+    const detail = parts.map(([name, n, factor]) => name + ' ' + n + ' × ' + num(config.base * factor, 2))
+    $('#star-preview').textContent = [
+      '本档入住 ' + s.seats + ' / ' + a.residents + ' 只 · 每天可收 ' + num(s.daily, 2) + ' 星',
+      detail.length ? detail.join(' + ') + ' = ' + num(s.potential, 2) + ' 星 / 天' : '无人入住',
+      config.occupants > a.residents ? '本档住宅名额不足，按可入住数量计算。' : '',
+      s.daily < s.potential ? '受瓶容量和收取次数限制，每天少收 ' + num(s.potential - s.daily, 2) + ' 星。' : '',
+    ].filter(Boolean).join('\n')
+    $('#only-both').disabled = !(config.both > 0)
+  }
+  form.oninput = preview
+  $('#only-both').onclick = () => {
+    form.elements.occupants.value = form.elements.both.value
+    preview()
+  }
+  preview()
+  form.onsubmit = (e) => {
     e.preventDefault()
     for (const [key, val] of new FormData(e.target))
       storage.set('star:' + key + (key === 'jar' ? ':' + level : ''), val)
@@ -345,6 +366,13 @@ function dispatch() {
   const current = view === 'sim' ? draft : null,
     a = allocation(p, current)
   const memberName = (i) => pets[current ? current.ids[i] : p.members[i].id].name
+  const climateTeams = new Map()
+  for (const d of p.devices) {
+    if (d.zone === '供电') continue
+    const key = d.name + '/' + d.staff.join(',')
+    if (!climateTeams.has(key)) climateTeams.set(key, { name: d.name, staff: d.staff, zones: [] })
+    climateTeams.get(key).zones.push(d.zone + ' × ' + d.count)
+  }
   const team = (d) =>
     d.staff
       .map((i) => [memberName(i), current ? current.staff[i] : p.members[i].count])
@@ -366,9 +394,8 @@ function dispatch() {
  ${a.load ? `<p>发电机 × ${a.generators} · ${a.generatorIds.map((id) => pets[id].name).join('、') || '缺少发电伊莫'} · 供电 ${num(a.supply)} W<br>达到 120% 效率需 ${num(a.load * 1.2)} W</p>` : ''}
  ${group(true) || '<p>本档没有用电设备。</p>'}
  <h3>${ic('paw-print')} 伊莫直接工作</h3>
- <p>农田、林地由伊莫负责。另预留搬运 ${p.haul} 只。${p.devices
-   .filter((d) => d.zone !== '供电')
-   .map((d) => '<br>' + d.name + ' · ' + team(d))
+ <p>农田、林地由伊莫负责。另预留搬运 ${p.haul} 只。${[...climateTeams.values()]
+   .map((d) => '<br>' + d.name + '（' + d.zones.join('、') + '） · ' + team(d))
    .join('')}</p>
  ${group(false)}
  <p class="hint">兼岗会在多条产线显示，同一只只占一个名额。伊莫性格含对应字母时，该设施工作速度 +20%。电力模式无性格加成。</p>`,

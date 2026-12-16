@@ -38,6 +38,8 @@ function item(id, icon = true) {
 function generate(rv, prism, suffix = '') {
   const file = rv + (prism ? 'p' : '') + suffix + '.json'
   const p = read(file)
+  if (!p.inputs.feed || p.food.needPerHour !== 0 || p.eaten.length)
+    throw Error(file + ' must use full work speed without reserving food. Re-run solve.cjs.')
   // At RV2 the ideal line-up needs a shared hauling job.
   const roster = file === '2p.json' ? P.idealRoster(D, p, true) : read('r' + file)
   if (!p.fastRv?.reachable || p.fastRv.level !== rv + 1)
@@ -61,11 +63,21 @@ function generate(rv, prism, suffix = '') {
     const machines = p.lines.reduce((sum, l) => sum + (!l.cropJobs && l.worker === key ? l.aniimo : 0), 0)
     machineShare.set(key, machines / (machines + plots))
   }
+  // The solver emits locked seats before shared jobs. Keep the generator
+  // group separate even if a later item-machine group has identical skills.
+  const generators = []
   for (const { aniimo: a, count, jobs } of roster.members) {
     const jobIds = jobs.map((j) => j.job)
+    if (p.power?.generators && !generators.length && jobIds[0] === p.power.worker) {
+      if (jobs.length !== 1 || count !== p.power.generators)
+        throw Error(file + ' has ambiguous generator assignments')
+      generators.push(members.length)
+    }
     const farmJobs = jobs.filter((j) => cropJobs.has(j.job))
     const reserved = jobs.reduce((sum, j) => sum + (j.time ?? j.load) * (machineShare.get(j.job) ?? 1), 0)
-    const old = members.find((m) => m.id === a.id && m.jobIds.join() == jobIds.join())
+    const old = members.find(
+      (m, i) => !generators.includes(i) && m.id === a.id && m.jobIds.join() == jobIds.join(),
+    )
     if (old) {
       old.count += count
       if (old.farm) old.farm.reserve += reserved
@@ -92,13 +104,7 @@ function generate(rv, prism, suffix = '') {
     })
   }
   const staff = (job) => members.flatMap((m, i) => (m.jobIds.includes(job) ? [i] : []))
-  // The generator and the two item machines can use the same Lightning
-  // job key. Only the dedicated, full-time group supplies the grid.
-  const generators = p.power?.generators
-    ? staff(p.power.worker).filter((i) => members[i].jobIds.length === 1)
-    : []
-  if (generators.reduce((n, i) => n + members[i].count, 0) !== (p.power?.generators || 0))
-    throw Error(file + ' has ambiguous generator assignments')
+  if (p.power?.generators && !generators.length) throw Error(file + ' has no generator crew')
   const limits = P.rvLimits(D, rv)
   const capacity = Object.fromEntries(
     Object.entries(limits.counts)
@@ -197,12 +203,6 @@ function generate(rv, prism, suffix = '') {
       sale: round((sale?.coin || 0) * share),
       sell: round((sale?.perHour || 0) * share),
       price: D.items[id].p,
-      // For the transition levels, feed extra residents from the same saleable food.
-      ration:
-        rv === 22 && sale?.perHour && p.eaten.some((x) => x.id === id)
-          ? (60 * D.foodPerAniimoPerMin) / D.items[id].f
-          : undefined,
-      food: round((p.eaten.find((x) => x.id === id)?.perHour || 0) * share),
     }
   })
   const devices = p.devices.map((d) => ({

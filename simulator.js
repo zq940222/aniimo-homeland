@@ -218,11 +218,6 @@ function simulate(plan, draft, library) {
     addSide(l.side, rate / l.output)
     outputs.push({ id: l.id, i: l.i, rate })
   }
-  for (const l of plan.lines)
-    if (l.food) {
-      if ((stock[l.id] || 0) + 0.001 < l.food) warnings.push({ food: l.id, qty: l.food - (stock[l.id] || 0) })
-      stock[l.id] = Math.max(0, (stock[l.id] || 0) - l.food)
-    }
   const sales = Object.entries(stock)
     .map(([id, n]) => ({ id, n, coin: n * prices[id] }))
     .filter((a) => a.n > 0.001 && a.coin > 0)
@@ -313,7 +308,7 @@ let draft,
   brush = [0, 0],
   lastDraft
 const simKey = () =>
-  (preferGrowers ? 'farm6:' : 'draft6:') + level + ':' + Number(rainbow) + (choice ? ':' + choice : '')
+  (preferGrowers ? 'farm7:' : 'draft7:') + level + ':' + Number(rainbow) + (choice ? ':' + choice : '')
 function simView() {
   const data = fresh(p)
   try {
@@ -705,11 +700,7 @@ function paintSim() {
       .map(([id, n]) => items[id] + ' 自留不足，缺 ' + num((p.keep[id] / 24 - n) * h, 2)),
     ...r.shortfalls.map((a) => `${items[a.for]} 缺 ${items[a.id]} × ${num(a.qty * h, 1)}`),
     ...r.warnings.map((w) =>
-      w.pet
-        ? `${pets[w.pet].name} 缺 ${w.qty} 只`
-        : w.food
-          ? `口粮需补充 ${items[w.food]} × ${num(w.qty * h, 1)}`
-          : `${items[w.id]} 缺少${w.zone}环境`,
+      w.pet ? `${pets[w.pet].name} 缺 ${w.qty} 只` : `${items[w.id]} 缺少${w.zone}环境`,
     ),
   ]
   $('#projection').innerHTML = `<div class="earn">
@@ -843,7 +834,7 @@ function simAction(action, b) {
     case 'math':
       return modal(
         '模拟规则',
-        '<p>按推荐方案稳定运行时的平均产量推算。种植区格子表示地块数量，不模拟真实距离或覆盖范围。默认沿用原配套设施，换种时假设已有同档环境可以覆盖新地块。光照和温度不足时会提示。</p><p>同一作物分布在多个温区时，按推荐比例估算。设备按推荐的单台平均产量线性缩放。加工岗位按能力等级对应的工作速度和人数折算，环境岗位按人数折算，种植组按每小时实际作物轮次和工序分配时间，先留出原方案中的非种植工时。每道工序预估走动半分钟，自动浇水按两次算。缺少必要能力的作物停产，其余作物按共同可完成比例估算。按在岗发电量和实际用电折算电力效率，增加设备假设其他岗位和搬运能力足够，不模拟实际寻路。</p><p>选择按推荐或实际性格时，每组按一种性格计算。推荐字母随在用设备的估计工时调整，冲突时优先匹配工时较长的一项。电力、种植、环境和发电不计性格加成。</p><p>模拟从零库存开始，按原料依赖先后加工，同一原料优先供应列表靠前且可开工的产线。按推荐数量留出口粮，缺少时假设外部补充。林地副产木块、矿场副产矿砂按实际批次入账，逐级加工为建材。香晶、成长道具和谜立方优先自留，每天各 24 个。仅出售有售价的余量，再扣除种子成本。祈愿星按空瓶开始、等间隔收取并在结束时清瓶估算。小数为时均值折算。</p>',
+        '<p>按推荐方案稳定运行时的平均产量推算。种植区格子表示地块数量，不模拟真实距离或覆盖范围。默认沿用原配套设施，换种时假设已有同档环境可以覆盖新地块。光照和温度不足时会提示。</p><p>同一作物分布在多个温区时，按推荐比例估算。设备按推荐的单台平均产量线性缩放。加工岗位按能力等级对应的工作速度和人数折算，环境岗位按人数折算，种植组按每小时实际作物轮次和工序分配时间，先留出原方案中的非种植工时。每道工序预估走动半分钟，自动浇水按两次算。缺少必要能力的作物停产，其余作物按共同可完成比例估算。按在岗发电量和实际用电折算电力效率，增加设备假设其他岗位和搬运能力足够，不模拟实际寻路。</p><p>选择按推荐或实际性格时，每组按一种性格计算。推荐字母随在用设备的估计工时调整，冲突时优先匹配工时较长的一项。电力、种植、环境和发电不计性格加成。</p><p>模拟从零库存开始，按原料依赖先后加工，同一原料优先供应列表靠前且可开工的产线。林地副产木块、矿场副产矿砂按实际批次入账，逐级加工为建材。香晶、成长道具和谜立方优先自留，每天各 24 个。仅出售有售价的余量，再扣除种子成本。祈愿星按空瓶开始、等间隔收取并在结束时清瓶估算。小数为时均值折算。</p>',
       )
   }
   paintSim()
