@@ -80,7 +80,12 @@ python3 -m http.server 5179 --bind 127.0.0.1 --directory _preview
 
 ## 自动部署
 
-推送到 `main` 后，GitHub Actions 运行 JavaScript 语法检查、`node tools/check.cjs` 和 `node tools/check-atlas.cjs`。通过后只打包网页、静态资源和许可文件，发布到 GitHub Pages。检查失败时保留上一次成功部署的站点。也可在 Actions 里选择「Deploy homepage」，从 `main` 手动运行。
+推送到 GitHub 的 `main` 分支后，[Deploy homepage](https://github.com/zq940222/aniimo-homeland/actions/workflows/pages.yml) 会检查 JavaScript 语法，并运行 `node tools/check.cjs` 和 `node tools/check-atlas.cjs`。检查通过后，两站独立发布。检查失败时，两站都保留上次成功部署的版本。仅推送到 Gitee 不会触发此工作流。
+
+- [GitHub Pages](https://zq940222.github.io/aniimo-homeland/) 沿用可选的 `FIREBASE_WEB_CONFIG`。[查看部署版本](https://zq940222.github.io/aniimo-homeland/version.txt)
+- [Cloudflare Pages](https://aniimo.qzai.org/) 发布静态版，不启用登录和社区。Wrangler 将 `_site` 上传到 `aniimo-homeland` 项目的生产分支 `main`。[查看部署版本](https://aniimo.qzai.org/version.txt)
+
+两个版本文件记录对应的 Git 提交 SHA。若某一站发布失败，可在 Actions 里重跑失败的任务，或从 `main` 手动运行工作流。Cloudflare 的账户 ID 放在 GitHub 环境 `cloudflare-pages` 的变量 `CLOUDFLARE_ACCOUNT_ID` 中，令牌放在该环境的密钥 `CLOUDFLARE_API_TOKEN` 中。仅允许 `main` 分支使用该环境，令牌只需当前账户的 Cloudflare Pages 编辑权限。
 
 ## 维护
 
