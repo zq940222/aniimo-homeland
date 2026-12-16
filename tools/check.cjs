@@ -6,6 +6,10 @@ const sandbox = vm.createContext({ document: { addEventListener() {} }, console 
 vm.runInContext(
   read('guide-data.js') +
     '\nconst {pets}=GUIDE;const total=a=>a.reduce((x,y)=>x+y,0);\n' +
+    read('machine-data.js') +
+    '\n' +
+    read('machines.js') +
+    '\n' +
     read('homeland.js') +
     '\n' +
     read('simulator.js'),
@@ -17,6 +21,43 @@ const { GUIDE, fresh, repairRoster, simulate, alternatives, allocation, starYiel
     sandbox,
   )
 for (const path of Object.values(GUIDE.icons)) assert(fs.statSync('assets/icons/' + path).size > 500)
+const { MACHINES, machineLevel, placementRanges, batchTime, workerMatches } = vm.runInContext(
+  '({MACHINES, machineLevel, placementRanges, batchTime, workerMatches})',
+  sandbox,
+)
+const machines = new Map(MACHINES.map((m) => [m.name, m]))
+assert.equal(machines.size, 21)
+const recipes = MACHINES.flatMap((m) => m.recipes)
+assert.equal(new Set(recipes.map((r) => r.key)).size, 262)
+assert.equal(recipes.filter((r) => r.event).length, 27)
+for (const m of MACHINES) {
+  const ranges = placementRanges(m)
+  assert.equal(m.counts.length, 25)
+  for (let rv = 1; rv <= 25; rv++) {
+    const row = ranges.find((a) => rv >= a.start && rv <= a.end)
+    assert.equal(row?.lv || 0, machineLevel(m, rv))
+    assert.equal(row?.cap || 0, m.counts[rv - 1])
+  }
+  for (const [i, rv] of m.unlock.entries()) {
+    assert.equal(machineLevel(m, rv), i + 1)
+    assert(m.recipes.some((r) => r.lv === i + 1))
+  }
+  for (const r of m.recipes) {
+    assert(r.rv >= m.unlock[r.lv - 1] && r.rv <= 25)
+    assert.equal(r.seconds.length, 4)
+    assert(r.seconds.every((t, i) => Number.isFinite(t) && t > 0 && (!i || t < r.seconds[i - 1])))
+    assert.equal(!!m.watts, r.electric > 0)
+    assert(r.output.length && [...r.output, ...r.input].every(([title, n]) => title && n > 0))
+  }
+}
+const copper = recipes.find((r) => r.key === 4001054)
+assert.equal(batchTime(copper.electric / 1.2), '25分')
+assert.equal(batchTime(copper.seconds[3] / 1.2), '18分45秒')
+assert.equal(copper.output[1][1], 56)
+assert.equal(recipes.find((r) => r.key === 4020082).rv, 22)
+assert.equal(recipes.find((r) => r.key === 'quick_shimmering_conch_shards').rv, 25)
+assert.equal(recipes.find((r) => r.key === 'faux_wood_frame').rv, 22)
+console.log('21 machines, 25 home levels and 262 recipes validated')
 let checked = 0
 for (let rv = 2; rv <= 22; rv++)
   for (const [mode, base] of GUIDE.plans[rv].entries())
@@ -44,6 +85,26 @@ for (let rv = 2; rv <= 22; rv++)
       assert(!initial.shortfalls.length && !initial.warnings.length)
       assert(state.staff.reduce((a, b) => a + b) + plan.haul <= plan.cap)
       for (const line of plan.lines) {
+        if (!line.crop) {
+          const machine = machines.get(line.facility)
+          const recipe = machine.recipes.find((r) => r.key === line.key)
+          assert(recipe.rv <= rv && !recipe.event)
+          assert.equal(recipe.lv, line.level)
+          assert.equal(recipe.output[0][0], line.variant + GUIDE.items[line.id])
+          assert.equal(recipe.output[0][1], line.output)
+          assert.equal(machine.counts[rv - 1], plan.capacity[line.facility])
+          if (line.watts) assert.equal(line.watts, machine.watts * machineLevel(machine, rv))
+          else
+            for (const i of line.staff) {
+              const skill = GUIDE.pets[state.ids[i]].skills[line.skill]
+              assert(skill >= recipe.need)
+              assert.equal(workerMatches(plan, { ...state, personality: 'none' }, line, i), false)
+              assert.equal(
+                workerMatches(plan, { ...state, personality: 'base' }, line, i),
+                !!line.mbti && plan.matched,
+              )
+            }
+        }
         assert(GUIDE.icons[line.id])
         assert(line.qty > 0 && Number.isInteger(line.qty))
         assert(line.staff.length || line.skill === '电力')

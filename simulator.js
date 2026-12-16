@@ -109,6 +109,14 @@ function farmSchedule(plan, draft, plots) {
   return { crew, ratio, blocked, requests, jobs: [...jobs.values()] }
 }
 
+function workerMatches(plan, draft, line, i) {
+  if (!line?.mbti) return false
+  if (!draft.personality || draft.personality === 'base') return plan.matched
+  return (
+    draft.personality === 'match' &&
+    (draft.types?.[i] || preference(plan, i, draft.ids[i], draft).letters).includes(line.mbti)
+  )
+}
 function simulate(plan, draft, library) {
   const grid = allocation(plan, draft)
   const stock = {},
@@ -131,14 +139,8 @@ function simulate(plan, draft, library) {
       const seats = plan.members[i].count
       const share = line?.shares?.[j] ?? seats
       before += share * speed(plan.members[i].id)
-      const fit =
-        line?.mbti &&
-        draft.personality === 'match' &&
-        (draft.types?.[i] || preference(plan, i, draft.ids[i], draft).letters).includes(line.mbti)
-      const scale =
-        !line?.mbti || !draft.personality || draft.personality === 'base'
-          ? 1
-          : (fit ? 1.2 : 1) / (plan.matched ? 1.2 : 1)
+      const fit = workerMatches(plan, draft, line, i)
+      const scale = (fit ? 1.2 : 1) / (line?.mbti && plan.matched ? 1.2 : 1)
       after += ((share * draft.staff[i]) / seats) * speed(draft.ids[i]) * scale
     }
     return before ? after / before : 0
@@ -383,12 +385,6 @@ function picker(j) {
   ${list.map((c) => simButton('plant', img(c.id) + `<span>${name(c)}<small>${c.zone} · ${c.yieldCount} 个 / ${num(c.minutes, 1)} 分钟</small><small>${farmTasks(c, draft.water)}</small></span>`, `data-index="${j}" data-key="${c.key}"`, brush[j] === c.key ? 'selected' : '')).join('')}</div>`,
   )
 }
-function maxLine(i) {
-  const l = p.lines[i]
-  const used = total(p.lines.map((a, j) => (a.facility === l.facility && i !== j ? draft.qty[j] : 0)))
-  return p.capacity[l.facility] - used
-}
-
 let farmUndo = null,
   farmChoices = [],
   farmVersion = 0,
@@ -608,18 +604,7 @@ function rows(r) {
   if (sub === 'plots')
     return `<p class="hint">选中作物后点击地块换种。再次点击同种作物可清空地块。</p>
     <label class="water"><input type="checkbox" id="water" ${draft.water ? 'checked' : ''}> 自动浇水</label>${plots(0, r)}${plots(1, r)}${farmBoard(r.farm, true)}`
-  if (sub === 'machines')
-    return (
-      `<p class="hint">按本级可用台数调整推荐产线。相同设施共用上限，减至 0 可停产。</p>` +
-      p.lines
-        .map((l, i) => {
-          if (l.crop) return ''
-          const rate = r.outputs.find((o) => o.i === i).rate
-          return `<div class="editrow">${img(l.id)}<div><b>${name(l)}</b><small>${l.facility} · ${l.watts ? '电力 ' + l.watts * draft.qty[i] + ' W' : l.skill + (l.mbti ? ' · 性格 ' + l.mbti : '')} · 约 ${num(rate, 1)}/小时</small>${l.familyName ? '<small>' + playRule(l) + '</small>' : ''}</div>
-      ${stepper('qty', i, draft.qty[i], maxLine(i), name(l))}</div>`
-        })
-        .join('')
-    )
+  if (sub === 'machines') return machineBoard(r)
   return (
     '<p class="hint">可更换伊莫或减少在岗数量。选择「按推荐或实际性格」后，可逐组指定性格。留空的组按推荐字母计算，匹配设施工作速度 +20%。</p>' +
     farmBoard(r.farm, true) +
@@ -640,6 +625,7 @@ function paintSim() {
       simButton(key, label, '', (key === 'staffTab' ? 'staff' : key) === sub ? 'active' : ''),
     )
     .join('')
+  const search = $('#machine-search')?.value
   $('#editor').innerHTML =
     (sub === 'staff'
       ? `<label class="model">性格加成<select id="fit">${[
@@ -653,6 +639,10 @@ function paintSim() {
           )
           .join('')}</select></label>`
       : '') + rows(r)
+  if (search && sub === 'machines') {
+    $('#machine-search').value = search
+    filterMachines()
+  }
   paintAllocation()
   recommendFarm(r)
   const stars = residential(r.grid, starConfig(), level)
@@ -707,6 +697,8 @@ function simAction(action, b) {
   const i = +b.dataset.index
   if (['assign', 'staff', 'confirm'].includes(action)) farmUndo = null
   switch (action) {
+    case 'catalog':
+      return machineCatalog(i)
     case 'retry':
       break
     case 'farmTab':

@@ -27,6 +27,8 @@ for (const path of [
   'atlas.css',
   'community.js',
   'community.css',
+  'machine-data.js',
+  'machines.js',
   'simulator.js',
   'homeland.js',
   'guide-data.js',

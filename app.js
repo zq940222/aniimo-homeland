@@ -210,11 +210,15 @@ function render() {
   let content
   if (view === 'upgrade') content = upgrade()
   else if (level === 1)
-    content = `<section class="panel full">${heading('sprout', '从四块农田开始')}<div class="material">${img(4001000)}<strong>小麦 × 4 块</strong></div><p>先手动播种、浇水并收割。完成房车引导，准备 140 家园币和 3 个木块，升到 2 级后可安排 8 只伊莫。</p>${btn('more', '查看 2 级配置 ' + ic('arrow-right'), 'primary')}</section>`
+    content =
+      `<section class="panel full">${heading('sprout', '从四块农田开始')}<div class="material">${img(4001000)}<strong>小麦 × 4 块</strong></div><p>先手动播种、浇水并收割。完成房车引导，准备 140 家园币和 3 个木块，升到 2 级后可安排 8 只伊莫。</p>${btn('more', '查看 2 级配置 ' + ic('arrow-right'), 'primary')}</section>` +
+      (view === 'sim'
+        ? `<section class="panel full">${heading('factory', '生产设备')}${machineBoard(null)}</section>`
+        : '')
   else
     content =
       (level > 22
-        ? `<div class="notice">Lv. ${level} 使用 22 级已有设施的过渡方案，未计入 23–25 级新增配方与名额。<a href="#upgrade">查看升级需求 →</a></div>`
+        ? `<div class="notice">Lv. ${level} 预设沿用 22 级产线与人员。设备目录与台数上限按当前等级展示。<a href="#upgrade">查看升级需求 →</a></div>`
         : '') +
       (view === 'sim'
         ? simView()
@@ -337,7 +341,9 @@ function help() {
   <p>普通方案按最高 3 级能力、无性格加成估算。虹光优先方案按可用最高能力和匹配性格估算，部分岗位仍需普通形态。两者差额包含性格、产线和人员分配变化。能力加成不会缩短固定生长时间。</p>
   <h3>用电与住宅</h3><p>8 级开放住宅区，12 级开放电力。每档重新规划产线和阵容，实际可用住宅位按总容量扣除工作伊莫、发电和搬运计算。各档是离线求解的候选方案，未穷举所有分配。电力设备最高按 120% 运行，供电不足按比例降速。住宅区需手动放置伊莫，收集瓶容量按社区等级表估算，23–25 级请校准实际容量。</p>
   <p>性格字母按设施标注。普通档未计入性格加成，虹光档假定岗位均匹配。兼岗字母相冲时，估算可能偏高，可在模拟器中按推荐性格重算。</p>
-  <h3>适用范围 · 2026.12.15</h3>
+  <h3>生产设备与工时</h3>
+  <p>设备目录按家园 1–25 级列出放置上限、设备等级与配方。单批时间按一台设备连续工作估算，不含等待、搬运和缺料。详情中的性格开关只用于对比。活动配方需在对应活动期间使用。高等级资料来自 Aniimax S2，未列出新上限的等级沿用上一档台数。</p>
+  <h3>适用范围 · 2026.12.16</h3>
   <p>1 级提供引导，2–22 级按等级分别计算。23–25 级沿用 22 级产线作为过渡，升级清单独立列出。数据基于版本 3846247，补入 S2 的龙舌兰糖浆用水和五项售价调整。珍珠按温暖 +1 满速估算，需自行安排温区。走路、休息、缺料、供电不足和版本差异会影响实收。</p>
   <h3>参考资料</h3>
   <p>${[

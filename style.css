@@ -2340,3 +2340,195 @@ dialog [data-action='sim-assign'] .petinfo > span {
     padding: 6px;
   }
 }
+
+/* Simulator production equipment */
+.machine-tools,
+.machine-tools label,
+.machine-head,
+.machine-link,
+.batch-tools,
+.batch-tools label,
+.batch-head,
+.batch-row > div,
+.batch-row > div > b,
+.batch-row > div > div {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.machine-tools,
+.machine-head,
+.batch-tools,
+.batch-head {
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+.machine-tools,
+.batch-tools {
+  margin-top: 16px;
+  gap: 10px;
+  font-size: 14px;
+}
+.machine-tools label,
+.batch-tools select {
+  border: 1px solid var(--edge);
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: #fff;
+  color: var(--green);
+  font: inherit;
+}
+.machine-tools input {
+  width: 150px;
+  border: 0;
+  padding: 0;
+  color: var(--ink);
+}
+.machine-card {
+  margin-top: 12px;
+  border: 1px solid var(--edge);
+  border-radius: 14px;
+}
+.machine-head {
+  border-radius: 13px;
+  padding: 12px 15px;
+  width: 100%;
+  text-align: left;
+}
+.machine-head:hover,
+.machine-card:has(.editrow) .machine-head {
+  background: #f1f8f3;
+}
+.machine-head small,
+.batch-row small {
+  display: block;
+  color: var(--muted);
+  margin-top: 3px;
+  font-size: 13px;
+}
+.machine-link,
+.batch-head small {
+  font-size: 13px;
+  color: var(--green);
+  font-weight: 600;
+}
+.machine-card .editrow {
+  margin: 0 14px;
+  font-size: 14px;
+}
+.machine-card .editrow:last-child {
+  border: 0;
+}
+.machine-card .batch-grade {
+  display: inline;
+  font-size: 12px;
+}
+.machine-card .batch-time {
+  color: var(--green);
+}
+.machine-card .stepper {
+  flex: none;
+}
+dialog:has(.machine-book) {
+  width: min(680px, 94%);
+}
+.machine-book summary {
+  cursor: pointer;
+  color: var(--green);
+  font-size: 14px;
+}
+.machine-ranges {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(115px, 1fr));
+  gap: 5px;
+  font-size: 13px;
+  margin-top: 10px;
+}
+.machine-ranges span {
+  padding: 8px;
+  background: #f5f7f5;
+  border-radius: 8px;
+}
+.machine-ranges b {
+  display: block;
+}
+.machine-ranges .current,
+.batch-head {
+  background: var(--mint);
+  color: var(--green);
+}
+.batch-tools input {
+  accent-color: var(--green);
+}
+#batch-all[hidden] {
+  display: none;
+}
+.batch-head {
+  margin: 12px 0 0;
+  padding: 8px 12px;
+  border-radius: 9px;
+  font-size: 14px;
+}
+.batch-row {
+  padding: 12px 4px;
+  font-size: 14px;
+}
+.batch-row + .batch-row {
+  border-top: 1px solid var(--edge);
+}
+.batch-row .batch-condition {
+  color: #90561c;
+}
+.batch-row > div {
+  margin-top: 6px;
+  color: #536e64;
+  align-items: baseline;
+  font-size: 13px;
+}
+.batch-row > div > b {
+  width: 102px;
+  flex: none;
+  color: var(--green);
+}
+.batch-row > div > div {
+  flex-wrap: wrap;
+  gap: 4px 16px;
+}
+.batch-row span b {
+  color: var(--ink);
+}
+@media (max-width: 600px) {
+  .machine-head {
+    padding: 10px;
+  }
+  .machine-head small,
+  .machine-link {
+    font-size: 12px;
+  }
+  .machine-card .editrow {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    margin: 0 9px;
+    gap: 6px;
+  }
+  .machine-card .editrow img {
+    display: none;
+  }
+  .machine-tools label,
+  .machine-tools input {
+    flex: 1;
+    min-width: 105px;
+  }
+  .batch-row > div > b {
+    width: 88px;
+  }
+  .batch-row > div > div {
+    gap: 3px 9px;
+  }
+}
+.machine-head .machine-results {
+  color: var(--green);
+}
+.machine-head .machine-results[hidden] {
+  display: none;
+}
